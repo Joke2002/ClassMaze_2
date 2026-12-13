@@ -145,6 +145,53 @@ row(87, 96, 5, '#');
 set(93, 3, 'P'); set(94, 3, 'P'); set(93, 4, 'P'); set(94, 4, 'P');
 set(79, 9, '*'); set(90, 4, '*'); set(85, 4, '*');
 
+// ═════════ 4–7-ЭТАПТАР: кыймылдуу объекттер (lib/entities.js) ═════════
+// Тепкичтер, аянтчалар, капкандар, душмандар жана интерактивдүү буюмдар. Негизги маршрут
+// мурдагыдай эле check-map менен текшерилет; бул объекттер жолду ТОСПОЙТ, бирок кооптуу кылат,
+// ал эми жашыруун бөлмөлөр — кошумча кенч үчүн гана.
+const E = [];
+const ent = o => E.push(o);
+// A1 — жарганаттар, кулоочу таш, кенч
+ent({ type: 'bat', x: 22, y: 4, rx: 3 }); ent({ type: 'bat', x: 28, y: 7, rx: 2 });
+ent({ type: 'crumble', x: 4, y: 12, w: 3 }); set(5, 10, '*');
+// B1 — жөргөмүштөр, тор-лифт, тепкич жана От өрттөй турган тор артындагы сандык
+ent({ type: 'spider', x: 4, y: 16, drop: 11 }); ent({ type: 'spider', x: 21, y: 16, drop: 11 });
+ent({ type: 'mover', x: 18, y: 23, w: 2, dx: 5, dy: 0, period: 5 });
+row(28, 31, 20, '#');                                    // жашыруун бөлмөнүн полу
+ent({ type: 'ladder', x: 27, y0: 19, y1: 28 });
+ent({ type: 'webwall', x: 28, y0: 16, y1: 19 });
+ent({ type: 'chest', x: 30, y: 19, gems: 3 }); set(29, 18, '*');
+// C1 — скелеттер, көтөрүлүүчү тикенектер, сандык
+ent({ type: 'skeleton', x: 12, y: 43, x0: 10, x1: 19 }); ent({ type: 'skeleton', x: 29, y: 43, x0: 27, x1: 31 });
+ent({ type: 'piston', x: 17, y: 43, w: 2, period: 2.6, up: 0.45 });
+ent({ type: 'chest', x: 8, y: 41, gems: 2 });
+// C2 — уулуу чымындар, таракан, курт
+ent({ type: 'fly', x: 37, y: 39, r: 2 }); ent({ type: 'fly', x: 50, y: 37, r: 3 }); ent({ type: 'fly', x: 61, y: 39, r: 2 });
+ent({ type: 'roach', x: 48, y: 41, x0: 44, x1: 54 });
+ent({ type: 'worm', x0: 55, x1: 64, y: 43 });
+// C3 — арбактар, лазер, руханий шам жана элес аянтчалар
+ent({ type: 'ghost', x: 76, y: 34, r: 9 }); ent({ type: 'ghost', x: 91, y: 37, r: 8 });
+ent({ type: 'laser', x: 79, y0: 38, y1: 43, on: 1.5, off: 2.3 });
+ent({ type: 'lamp', x: 67, y: 43, time: 14 });
+ent({ type: 'phantom', x: 71, y: 37, w: 2 }); ent({ type: 'phantom', x: 74, y: 35, w: 2 }); ent({ type: 'phantom', x: 77, y: 33, w: 2 });
+row(79, 81, 33, '#'); ent({ type: 'chest', x: 80, y: 32, gems: 3 }); set(79, 31, '*');
+ent({ type: 'bat', x: 90, y: 34, rx: 3 });
+// B3 — от чачкан тузактар
+ent({ type: 'flame', x: 79, y: 24, len: 3, on: 1.1, off: 2.2 }); ent({ type: 'flame', x: 85, y: 24, len: 3, on: 1.1, off: 2.2, phase: 1.6 });
+// B2 — дөңгөлөнгөн араа, лифт
+ent({ type: 'saw', x: 56, y: 28, dx: 6, dy: 0, period: 4.5, r: 15 });
+ent({ type: 'mover', x: 59, y: 27, w: 2, dx: 0, dy: -9, period: 8 }); set(60, 16, '*'); set(57, 17, '*');
+// A2 — караңгы сакчы жана сыйкырдуу белгилер (Puzzle D) → жашыруун казына
+ent({ type: 'guardian', x: 56, y: 13, x0: 47, x1: 62, hp: 3 });
+row(53, 54, 8, '='); row(55, 64, 6, '#');                // белгиге тактай жана казынанын полу
+ent({ type: 'rune', x: 54, y: 7, group: 'g', n: 1 }); ent({ type: 'rune', x: 48, y: 13, group: 'g', n: 2 }); ent({ type: 'rune', x: 53, y: 9, group: 'g', n: 3 });
+ent({ type: 'secret', x: 56, y0: 1, y1: 5, group: 'g' });
+ent({ type: 'chest', x: 61, y: 5, gems: 5 }); set(59, 4, '*'); set(63, 4, '*');
+// A3 — араа, тепкич, кулоочу таштар
+ent({ type: 'saw', x: 73, y: 10, dx: 0, dy: 3, period: 2.6, r: 14 });
+set(86, 5, '='); ent({ type: 'ladder', x: 86, y0: 4, y1: 13 });
+ent({ type: 'bat', x: 80, y: 3, rx: 5 });
+
 // ─────────────────────────────────────────────────────────
 const baseRows = g.map(r => r.join(''));
 const dividerX = W, dividerWidth = 3;
@@ -169,6 +216,7 @@ module.exports = {
   teamCount: 2, dividerX: ${dividerX}, dividerWidth: ${dividerWidth}, baseWidth: ${W},
   zones: ${JSON.stringify(zones)},
   plateNeeds: ${JSON.stringify(plateNeeds)},
+  entities: ${JSON.stringify(E)},
   rows: [
 ${rows.map(r => `    '${r}'`).join(',\n')}
   ]

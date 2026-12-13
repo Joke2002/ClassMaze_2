@@ -76,6 +76,8 @@
   };
   // Кошумча визуалдык модуль (public/haunted-theme.js): табылбаса эски карталар өзгөрүүсүз тартылат.
   const HX = window.ClassMazeHaunted || null;
+  const EX = window.ClassMazeEntities || null;   // кыймылдуу объекттер (public/entities-render.js)
+  const SFX = window.ClassMazeSfx || null;       // үн эффекттери (public/sfx.js)
   if (HX) Object.assign(THEMES, HX.themes);
   for (const k in THEMES) { const th = THEMES[k]; th.key = k; th.fx = th.fx || k; th.cBase = hex(th.base); th.cDark = hex(th.dark); th.cBack = th.back && hex(th.back); }
   const themeAt = (x, y) => { if (!L) return THEMES.start; x = Math.max(0, Math.min(L.cols - 1, x | 0)); y = Math.max(0, Math.min(L.rows - 1, y | 0)); return THEMES[cellTheme[y * L.cols + x]] || THEMES.start; };
@@ -92,6 +94,11 @@
   });
   socket.on('w', w => {
     if (L && W) worldEvents(W, w);
+    if (SFX && W && w.phase === 'playing') for (let tm = 0; tm < 2; tm++) {
+      const a = W.teams[tm], b = w.teams[tm]; if (!a || !b) continue;
+      if (b.gems.length > a.gems.length) SFX.play('crystal');
+      if ((b.doorsOpen || 0) > (a.doorsOpen || 0)) SFX.play('door');
+    }
     W = w; wAt = Date.now(); meta = new Map(w.players.map(p => [p.n, p])); updateUI();
   });
   socket.on('team-lives', d => { if (!W || !W.teams[d.team]) return; W.teams[d.team].lives = Math.max(0, Math.min(7, Number(d.teamLives ?? d.lives) || 0)); updateHudTeams(); });
@@ -100,10 +107,15 @@
     if (clockOffset === null || off < clockOffset - 1000) clockOffset = off;
     else clockOffset = off < clockOffset ? off : clockOffset + (off - clockOffset) * 0.02;
     if (snaps.length && s.t <= snaps[snaps.length - 1].t) snaps.length = 0;
-    snaps.push({ t: s.t, m: new Map(s.p.map(a => [a[0], a])) });
+    snaps.push({ t: s.t, m: new Map(s.p.map(a => [a[0], a])), e: s.e || null });
     if (snaps.length > 40) snaps.splice(0, snaps.length - 40);
   });
   socket.on('msg', pushFeed);
+  socket.on('fx', list => {
+    if (!Array.isArray(list)) return;
+    if (EX) EX.onFx(list, emit);
+    if (SFX) for (const e of list) if (renderTeams.includes(e.team)) SFX.play(e.kind, e);
+  });
 
   fetch('/teacher-key').then(r => r.ok ? r.json() : null).then(d => { teacherKey = d && d.key; updateUI(); }).catch(() => updateUI());
 
@@ -240,6 +252,13 @@
       }).join('');
       const hud = $('teamHud' + team);
       hud.classList.toggle('team-finished', state.finishMs !== null || state.lost);
+      // Команданын прогресси: кристаллдар, кенч, ачылган эшиктер, өлүмдөр, портал
+      let pr = hud.querySelector('.team-progress');
+      if (!pr) { pr = document.createElement('div'); pr.className = 'team-progress'; hud.appendChild(pr); }
+      const ex = state.extra, escaped = members.filter(p => p.st === 'escaped').length;
+      pr.textContent = `💎 ${state.gems.length}/${state.gemTotal}` + (ex ? ` · 💰 ${ex.treasure}` : '') +
+        ` · 🔓 ${state.doorsOpen ?? 0}/${state.doorsTotal ?? 0} · ☠ ${state.deaths}` + (ex && ex.guardianDown ? ' · 🛡️✓' : '') +
+        (members.length ? ` · 🌀 ${escaped}/${members.length}` : '');
     }
   }
   function updateInfoPanel() {
@@ -1220,6 +1239,22 @@
     return out;
   }
 
+  // Объекттердин абалын эки снапшоттун ортосунда тегиз көрсөтөт (оюнчулар сыяктуу эле).
+  let entFrame = null;
+  function entityFrame() {
+    if (!snaps.length || !snaps[snaps.length - 1].e) return null;
+    const rt = Date.now() + (clockOffset || 0) - RENDER_DELAY;
+    let a = snaps[0], b = snaps[snaps.length - 1];
+    for (let i = snaps.length - 1; i > 0; i--) if (snaps[i - 1].t <= rt) { a = snaps[i - 1]; b = snaps[i]; break; }
+    if (!a.e) a = b;
+    const span = b.t - a.t, k = span > 0 ? Math.max(0, Math.min(1, (rt - a.t) / span)) : 1;
+    return b.e.map((arr, tm) => arr.map((B, i) => {
+      const A = (a.e[tm] && a.e[tm][i]) || B;
+      if (Math.abs(A[0] - B[0]) > 48 || Math.abs(A[1] - B[1]) > 48) return B;
+      return [A[0] + (B[0] - A[0]) * k, A[1] + (B[1] - A[1]) * k, k < 0.5 ? A[2] : B[2], B[3], B[4]];
+    }));
+  }
+
   // ───────── Камера ─────────
   const Q = new URLSearchParams(location.search);   // ?x=60&y=20&z=0.8 — камераны белгилүү жерге коюу (демо/скриншот үчүн)
   function updateCamera(team, list, dt) {
@@ -1416,6 +1451,7 @@
       else if (d.kind === 'shroom') add(d.x, d.y, 45, 0.5, '#5fffd0', 0.22);
     }
     if (HX) HX.lights(add, t, decoLights);
+    if (entFrame) for (let tm = 0; tm < 2; tm++) EX.lights(add, L.entitiesByTeam[tm], entFrame[tm], t);
     return out;
   }
   function drawLanterns(t, vx0, vx1) {
@@ -1484,6 +1520,7 @@
     ctx.clearRect(0, 0, viewW, viewH);
     const viewPlayers = list.filter(p => { const pm = meta.get(p.n); return pm && pm.team === team; });
     const T = L.tile;
+    entFrame = EX && L.entitiesByTeam ? entityFrame() : null;
     const zone = zoneAt(Math.floor(cam.x / T), Math.floor(cam.y / T));
     nextFlash -= team === renderTeams[0] ? dt : 0;
     if (nextFlash <= 0) {
@@ -1521,9 +1558,11 @@
       if (state) for (const shot of state.projectiles) {
         ctx.save(); ctx.shadowColor = '#ff9b58'; ctx.shadowBlur = 12; ctx.fillStyle = '#ffe0ad'; ctx.beginPath(); ctx.arc(shot.x, shot.y, 5, 0, 6.28); ctx.fill(); ctx.restore();
       }
+      if (entFrame) EX.draw(ctx, L.entitiesByTeam[tm], entFrame[tm], t, vx0, vx1, vy0, vy1);
     }
     drawParticles(false, vx0, vx1, vy0, vy1);
     for (const p of viewPlayers) { const pm = meta.get(p.n); if (pm) drawPlayer(pm, p, t, dt); }
+    if (EX) EX.overlay(ctx, viewPlayers, t, L.pw, L.ph);
     const lights = collectLights(viewPlayers, t, vx0, vx1, vy0, vy1);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     drawLighting(lights, ox, oy, t);

@@ -709,6 +709,19 @@ button {
     display: none;
   }
 }
+
+/* E — аракеттенүү баскычы */
+.act {
+  width: 78px; height: 52px; border: 2px solid #8fe3c5; border-radius: 16px;
+  background: linear-gradient(160deg, #1d4a3d, #12302a); color: #dfffee; font-size: 17px; font-weight: 900;
+  touch-action: none; user-select: none; -webkit-user-select: none; box-shadow: 0 4px 14px #0006;
+}
+.act.on { transform: scale(.94); background: linear-gradient(160deg, #2c7a62, #1a4a3e); }
+@media (orientation: landscape) and (max-height: 520px) {
+  .jump-area { flex-direction: row-reverse; }
+  .act { width: 64px; height: 64px; border-radius: 50%; font-size: 15px; }
+}
+.joystick-direction.down { position: absolute; left: 50%; bottom: 8%; transform: translateX(-50%); opacity: .5; font-size: 12px; }
 </style>
 </head>
 
@@ -785,6 +798,7 @@ button {
         <span class="joystick-direction left">◀</span>
         <span class="joystick-direction right">▶</span>
         <span class="joystick-direction center">▲</span>
+        <span class="joystick-direction down">▼</span>
 
         <div id="joystickThumb" class="joystick-thumb"></div>
 
@@ -797,6 +811,10 @@ button {
     <div class="jump-area">
 
       <div class="jump-label">ACTION</div>
+
+      <button id="actBtn" class="act" title="E — аракеттенүү: сандык, руна, шам, тор">
+        <span>✋ E</span>
+      </button>
 
       <button id="jumpBtn" class="jump">
         <span class="arrow">⬆</span>
@@ -1242,6 +1260,7 @@ button {
 
   let joyX = 0;
   let joyDirection = 0;
+  let joyVertical = 0;
 
   const DEAD_ZONE = 0.25;
 
@@ -1259,6 +1278,9 @@ button {
 
     setBit(1, false);
     setBit(2, false);
+    setBit(8, false);
+    setBit(16, false);
+    joyVertical = 0;
 
   }
 
@@ -1307,6 +1329,14 @@ button {
 
     if (joyX > DEAD_ZONE) {
       direction = 1;
+    }
+
+    // Тигинен багыт: тепкич үчүн өйдө/ылдый (кокустан басылбашы үчүн чоңураак өлү зона)
+    const vertical = visualY < -0.6 ? -1 : visualY > 0.6 ? 1 : 0;
+    if (vertical !== joyVertical) {
+      joyVertical = vertical;
+      setBit(8, vertical === -1);
+      setBit(16, vertical === 1);
     }
 
     if (direction !== joyDirection) {
@@ -1413,6 +1443,31 @@ button {
   jumpBtn.addEventListener('lostpointercapture', endJump);
 
   // ==================================
+  // ACTION (E) BUTTON
+  // ==================================
+
+  const actBtn = $('actBtn');
+  let actPointer = null;
+  actBtn.addEventListener('pointerdown', e => {
+    if (!joined) return;
+    e.preventDefault();
+    if (actPointer !== null) return;
+    actPointer = e.pointerId;
+    try { actBtn.setPointerCapture(e.pointerId); } catch (_) {}
+    actBtn.classList.add('on');
+    setBit(32, true);
+  });
+  function endAct(e) {
+    if (actPointer !== e.pointerId) return;
+    actPointer = null;
+    actBtn.classList.remove('on');
+    setBit(32, false);
+  }
+  actBtn.addEventListener('pointerup', endAct);
+  actBtn.addEventListener('pointercancel', endAct);
+  actBtn.addEventListener('lostpointercapture', endAct);
+
+  // ==================================
   // KEYBOARD SUPPORT FOR TESTING
   // ==================================
 
@@ -1424,9 +1479,13 @@ button {
     ArrowRight: 2,
     KeyD: 2,
 
-    ArrowUp: 4,
-    KeyW: 4,
-    Space: 4
+    // W/↑ — тепкичке чыгуу (тепкич жок жерде сервер аны секирүү деп кабыл алат)
+    ArrowUp: 8,
+    KeyW: 8,
+    Space: 4,
+    ArrowDown: 16,
+    KeyS: 16,
+    KeyE: 32
 
   };
 

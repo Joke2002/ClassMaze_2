@@ -9,10 +9,13 @@ const crypto = require('crypto');
 const QRCode = require('qrcode');
 const { Server } = require('socket.io');
 const { ELEMENTS, MAX_PER_ELEMENT, MAX_PLAYERS, START_LIVES, MAX_LIVES } = require('./lib/elements');
-const { C, createBody, step, bodyHits } = require('./lib/physics');
+const { C, createBody, step, bodyHits, ladderAt, carry } = require('./lib/physics');
+const { createEntities } = require('./lib/entities');
 const { evaluateTeamStart, isGasActive, firstTouchedCheckpoint } = require('./lib/race-rules');
 const { loseLife, gainLife } = require('./lib/lives');
-const { parseLevel, makeWorld, standPos, SOLID } = require('./lib/level');
+// SOLID physics.js'тен алынат: lib/level.js аны экспорттобойт (мурда undefined болуп, ок дубалдан өтүп кетчү).
+const { parseLevel, makeWorld, standPos } = require('./lib/level');
+const { SOLID } = require('./lib/physics');
 
 
 const MAP_DIR = path.join(__dirname, 'maps');
@@ -22,7 +25,10 @@ let selectedMap = process.env.MAP
   ? path.resolve(process.env.MAP)
   : DEFAULT_MAP;
 
-let level = parseLevel(require(selectedMap));
+let levelSrc = require(selectedMap);
+let level = parseLevel(levelSrc);
+// Кыймылдуу объекттер (тепкичтер, душмандар, капкандар...). Картада entities жок болсо — бош.
+let ents = createEntities(levelSrc, level);
 
 function getAvailableMaps() {
   const maps = [
@@ -77,6 +83,8 @@ const CANNON_SPEED = 390;
 const CANNON_PERIOD_MS = 1050;
 const PROJECTILE_SIZE = 18;
 const NO_INPUT = Object.freeze({ left: false, right: false, jump: false });
+const MAX_HP = 3;                 // душмандын соккусу −1 ден соолук; 0 болгондо командалык жашоо кетет
+const HURT_SAFE_MS = 1200;
 
 // ───────────────────────── HTTP ─────────────────────────
 const app = express();
@@ -156,7 +164,15 @@ const game = {
   deaths: 0, startedAt: 0, pausedAt: 0, pausedTotal: 0, finalMs: 0,
   lostBy: null, winner: null, round: 0
 };
-let worlds = game.teams.map((s, t) => makeWorld(level, s.gateOpen, s.doorOpen, t));
+// Жашыруун дубалдар жана жөргөмүш торлору жабык турганда катуу клетка болуп эсептелет.
+function teamWorld(s, t) {
+  const w = makeWorld(level, s.gateOpen, s.doorOpen, t);
+  if (!ents.count) return w;
+  const base = w.tile;
+  w.tile = (tx, ty) => { const v = base(tx, ty); return v === SOLID ? v : ents.solidAt(t, tx, ty) ? SOLID : v; };
+  return w;
+}
+let worlds = game.teams.map((s, t) => teamWorld(s, t));
 const players = new Map();
 const sidBySocket = new Map();
 let worldDirty = true, lobbyDirty = true, snapshotDirty = true;
@@ -197,7 +213,7 @@ function placeAt(p, cell) {
   p.body = createBody(pos.x, pos.y); p.body.facing = facing; p.body.onGround = true;
 }
 function resetPlayer(p) {
-  p.status = 'alive'; p.cp = spawnCell(p); p.cpId = -1;
+  p.status = 'alive'; p.cp = spawnCell(p); p.cpId = -1; p.hp = MAX_HP; p.safeUntil = 0;
   p.frozenUntil = 0; p.deaths = 0; p.input = NO_INPUT; p.dirty = true; placeAt(p, p.cp);
 }
 function resetRound(forStart = false) {
@@ -214,6 +230,7 @@ function resetRound(forStart = false) {
     // Ар бир тарап беш оюнчудан жана беш башка стихиядан баштайт.
   }
   game.deaths = 0; game.lostBy = null; game.winner = null; game.finalMs = 0;
+  ents.reset();
   for (const p of players.values()) resetPlayer(p);
   markWorld();
 }
@@ -228,17 +245,18 @@ function selectMap(mapId) {
 
   delete require.cache[require.resolve(file)];
 
-  const newLevel = parseLevel(require(file));
+  const newSrc = require(file);
+  const newLevel = parseLevel(newSrc);
 
   selectedMap = file;
+  levelSrc = newSrc;
   level = newLevel;
+  ents = createEntities(levelSrc, level);
 
   game.phase = 'lobby';
   game.teams = [createTeamState(0), createTeamState(1)];
 
-  worlds = game.teams.map((s, t) =>
-    makeWorld(level, s.gateOpen, s.doorOpen, t)
-  );
+  worlds = game.teams.map((s, t) => teamWorld(s, t));
 
   resetRound();
 
@@ -367,6 +385,7 @@ function deathReason(cause) {
   if (cause.kind === 'goo') return 'уу баткакка түштү';
   if (cause.kind === 'cannon') return 'замбиректин огуна тийди';
   if (cause.kind === 'gas') return 'активдүү уулуу газ булутуна тийди';
+  if (cause.kind === 'entity') return `${cause.name} кабылды`;
   const el = ELEMENTS[cause.element];
   return `${el.icon} ${el.poolName.toLowerCase()} бассейнине түштү (ал ${el.name} үчүн гана коопсуз)`;
 }
@@ -389,6 +408,8 @@ function die(p, cause, now) {
     checkWin();
   } else {
     placeAt(p, p.cp); p.status = 'frozen'; p.frozenUntil = now + RESPAWN_FREEZE_MS;
+    p.safeUntil = now + RESPAWN_FREEZE_MS + 1500;   // кайра чыккандан кийин душмандардан кыска коргоо
+    p.hp = MAX_HP;
     notice(`💥 ${p.name} ${why}! ${TEAM_NAMES[p.team]} командасында ${s.lives} жашоо калды.`);
   }
   markWorld();
@@ -466,9 +487,29 @@ function advanceProjectiles(team, now) {
 function teammatePlatforms(p) {
   return teamPlayers(p.team).filter(q => q !== p && q.status === 'alive').map(q => ({ x: q.body.x, y: q.body.y }));
 }
+// Кыймылдуу объекттерди жаңыртат жана аянтчадагы оюнчуларды кошо жылдырат.
+let platsByTeam = [[], []], laddersByTeam = [[], []];
+function updateEntities() {
+  for (let t = 0; t < 2; t++) {
+    const s = teamState(t);
+    if (s.lost || s.finishMs !== null) { platsByTeam[t] = []; laddersByTeam[t] = ents.ladders(t); continue; }
+    const members = teamPlayers(t);
+    ents.update(t, members);
+    platsByTeam[t] = ents.platforms(t); laddersByTeam[t] = ents.ladders(t);
+    for (const pl of platsByTeam[t]) {
+      if (!pl.dx && !pl.dy) continue;
+      for (const p of members) {
+        if (p.status !== 'alive' && p.status !== 'frozen') continue;
+        const b = p.body;
+        if (b.vy >= 0 && b.x + C.PW > pl.x + 1 && b.x < pl.x + pl.w - 1 && Math.abs(b.y + C.PH - (pl.y - pl.dy)) <= 2) carry(worlds[t], b, pl.dx, pl.dy);
+      }
+    }
+  }
+}
 function tick(now) {
   updateDoors(0); updateDoors(1);
   updateCannons(0, now); updateCannons(1, now);
+  if (ents.count) updateEntities();
   for (const p of players.values()) {
     if (p.status === 'frozen') {
       if (now < p.frozenUntil) continue;
@@ -477,12 +518,35 @@ function tick(now) {
     if (p.status !== 'alive') continue;
     const fresh = p.connected && now - p.lastInputAt < INPUT_TIMEOUT_MS;
     const b = p.body, s = teamState(p.team);
-    step(worlds[p.team], b, fresh ? p.input : NO_INPUT, teammatePlatforms(p));
+    const inp = fresh ? p.input : NO_INPUT;
+    if (ents.count) {
+      // W/↑ тепкичтин жанында — өйдө чыгуу, башка жерде — мурдагыдай секирүү.
+      const lads = laddersByTeam[p.team], nearLadder = !!ladderAt(b, lads);
+      step(worlds[p.team], b, { left: inp.left, right: inp.right, up: inp.up, down: inp.down, jump: inp.jump || (inp.up && !nearLadder && !b.climb) },
+        teammatePlatforms(p).concat(platsByTeam[p.team]), lads);
+      if (inp.action && !p.actionHeld) {
+        const res = ents.interact(p.team, p);
+        if (res) { if (res.private) toPlayer(p, 'msg', res.msg); else notice(`${TEAM_NAMES[p.team]}: ${res.msg}`); markWorld(); }
+      }
+      p.actionHeld = !!inp.action;
+    } else step(worlds[p.team], b, { left: inp.left, right: inp.right, jump: inp.jump || inp.up }, teammatePlatforms(p));   // W/↑ эски карталарда секирүү
     if (b.y > level.rows * C.TILE + 40) { die(p, 'fall', now); if (game.phase !== 'playing') return; continue; }
     const bit = 1 << p.element;
     let hit = null;
     for (const h of level.hazardsByTeam[p.team]) if ((h.killMask & bit) && bodyHits(b, h.rect)) { hit = h; break; }
     if (hit) { die(p, hit, now); if (game.phase !== 'playing') return; continue; }
+    if (ents.count && now >= (p.safeUntil || 0)) {
+      const r = ents.hit(p.team, p);
+      if (r && r.cause) {
+        p.hp = (p.hp ?? MAX_HP) - 1;
+        if (p.hp <= 0) { die(p, r.cause, now); if (game.phase !== 'playing') return; continue; }
+        // Жарааттуу: артка ыргытылат, кыска убакыт коргоо алат
+        b.vx = -(b.facing || 1) * 260; b.vy = -320; b.onGround = false; b.climb = false;
+        p.safeUntil = now + HURT_SAFE_MS; p.dirty = true;
+        toPlayer(p, 'msg', `🩸 ${r.cause.name} тийдиң! Ден соолук: ${'❤'.repeat(p.hp)}${'♡'.repeat(MAX_HP - p.hp)}`);
+        io.to('screen').emit('fx', [{ team: p.team, kind: 'hurt', x: b.x + C.PW / 2, y: b.y + C.PH / 2 }]);
+      }
+    }
 
     // Ар бир раундда газ 5 секунд активдүү, 3 секунд коопсуз; паузада цикл токтойт.
     if (isGasActive(elapsedMs(now))) {
@@ -533,7 +597,8 @@ function levelPayload() {
     cannonButtonDoorIdsByTeam: level.cannonButtonDoorIdsByTeam, cannonsByTeam: level.cannonsByTeam,
     heartsByTeam: level.heartsByTeam, gasCloudsByTeam: level.gasCloudsByTeam,
     checkpointsByTeam: level.checkpointsByTeam.map(a => a.map(c => ({ id: c.id, x: c.x, y: c.y }))),
-    zones: level.zones, portals: level.portals, bounds: level.bounds, dividerX: level.dividerX, dividerWidth: level.dividerWidth
+    zones: level.zones, portals: level.portals, bounds: level.bounds, dividerX: level.dividerX, dividerWidth: level.dividerWidth,
+    entitiesByTeam: ents.count ? ents.defsPayload() : null, mapName: levelSrc.name || null, baseWidth: levelSrc.baseWidth || level.cols
   };
 }
 function playerList() {
@@ -547,7 +612,9 @@ function teamPayload(s, team) {
     gems: [...s.gems], gemTotal: level.gemsByTeam[team].length, hearts: [...s.hearts], heartTotal: level.heartsByTeam[team].length,
     lives: s.lives, maxLives: MAX_LIVES, elapsedMs: teamElapsedMs(team), deaths: s.deaths, lost: s.lost, lostBy: s.lostBy,
     finishMs: s.finishMs, missing: missingElements(team), cannonDisabled: s.cannonDisabled, cannonsDisabled: s.cannonsDisabled,
-    cannonButtonsDown: s.cannonButtonsDown, projectiles: s.projectiles.map(p => ({ x: p.x, y: p.y, vx: p.vx, cannonId: p.cannonId }))
+    cannonButtonsDown: s.cannonButtonsDown, projectiles: s.projectiles.map(p => ({ x: p.x, y: p.y, vx: p.vx, cannonId: p.cannonId })),
+    extra: ents.count ? ents.teamInfo(team) : null,
+    doorsOpen: s.doorOpen.filter(Boolean).length + s.gateOpen.filter(Boolean).length, doorsTotal: s.doorOpen.length + s.gateOpen.length
   };
 }
 function worldPayload() {
@@ -563,7 +630,7 @@ function lobbyPayload() {
   for (const p of players.values()) { counts[p.team][p.element]++; totals[p.team]++; }
   return { counts, totals, maxPer: MAX_PER_ELEMENT, phase: game.phase, total: players.size, maxPlayers: MAX_PLAYERS, maxTeam: ELEMENTS.length * MAX_PER_ELEMENT, teamNames: TEAM_NAMES };
 }
-function mePayload(p) { const lives = teamState(p.team).lives; return { n: p.number, name: p.name, el: p.element, team: p.team, lives, teamLives: lives, maxLives: MAX_LIVES, st: p.status, phase: game.phase, cp: p.cpId }; }
+function mePayload(p) { const lives = teamState(p.team).lives; return { n: p.number, name: p.name, el: p.element, team: p.team, lives, teamLives: lives, maxLives: MAX_LIVES, st: p.status, phase: game.phase, cp: p.cpId, hp: p.hp ?? MAX_HP, maxHp: MAX_HP }; }
 function snapshot() {
   const arr = [];
   for (const p of players.values()) {
@@ -571,9 +638,9 @@ function snapshot() {
     const flags = (b.onGround ? 1 : 0) | (b.facing < 0 ? 2 : 0) | (p.status === 'frozen' ? 4 : 0) |
       (p.status === 'escaped' ? 8 : 0) | (p.status === 'out' ? 16 : 0) | (Math.abs(b.vx) > 30 ? 32 : 0) |
       (p.connected ? 0 : 64) | (b.vy < -40 ? 128 : 0);
-    arr.push([p.number, Math.round(b.x * 10) / 10, Math.round(b.y * 10) / 10, flags]);
+    arr.push([p.number, Math.round(b.x * 10) / 10, Math.round(b.y * 10) / 10, flags | (b.climb ? 256 : 0) | (p.safeUntil && Date.now() < p.safeUntil ? 512 : 0) | ((Math.max(0, Math.min(3, p.hp ?? MAX_HP))) << 10)]);
   }
-  return { t: Date.now(), p: arr };
+  return ents.count ? { t: Date.now(), p: arr, e: ents.statePayload() } : { t: Date.now(), p: arr };
 }
 
 io.on('connection', socket => {
@@ -672,13 +739,14 @@ io.on('connection', socket => {
   });
   socket.on('i', mask => {
     const p = players.get(sidBySocket.get(socket.id)); if (!p || typeof mask !== 'number') return;
-    p.input = { left: !!(mask & 1), right: !!(mask & 2), jump: !!(mask & 4) }; p.lastInputAt = Date.now();
+    // 1 солго, 2 оңго, 4 секирүү, 8 өйдө (тепкич), 16 ылдый, 32 аракеттенүү (E)
+    p.input = { left: !!(mask & 1), right: !!(mask & 2), jump: !!(mask & 4), up: !!(mask & 8), down: !!(mask & 16), action: !!(mask & 32) }; p.lastInputAt = Date.now();
   });
   socket.on('respawn', () => {
     const p = players.get(sidBySocket.get(socket.id));
     if (!p || game.phase !== 'playing' || p.status !== 'alive' || teamState(p.team).lost) return;
     const now = Date.now(); if (now - p.lastRespawnAt < MANUAL_RESPAWN_COOLDOWN_MS) return;
-    p.lastRespawnAt = now; placeAt(p, p.cp); p.status = 'frozen'; p.frozenUntil = now + 400; p.dirty = true;
+    p.lastRespawnAt = now; placeAt(p, p.cp); p.status = 'frozen'; p.frozenUntil = now + 400; p.safeUntil = now + 1900; p.dirty = true;
     socket.emit('msg', '🛟 Текшерүү чекитине кайттың. Жашооң сакталды.'); markWorld();
   });
   socket.on('disconnect', () => {
@@ -699,6 +767,17 @@ setInterval(() => {
     while (acc >= C.DT && n < 8 && game.phase === 'playing') { tick(now); acc -= C.DT; n++; }
     if (n === 8) acc = 0;
     snapAcc += d; if (snapAcc >= 1 / SNAPSHOT_HZ) { snapAcc = 0; io.to('screen').volatile.emit('s', snapshot()); }
+    if (ents.count) {
+      const ev = ents.drainEvents();
+      if (ev.length) {
+        io.to('screen').emit('fx', ev);
+        for (const e of ev) {
+          if (e.kind === 'guardian-down') notice(`🏆 ${TEAM_NAMES[e.team]}: Караңгы сакчы жеңилди!`);
+          if (e.kind === 'guardian-hit') notice(`⚔️ ${TEAM_NAMES[e.team]}: сакчы жарадар болду — дагы ${e.hp} сокку!`);
+          if (e.kind === 'stomp' || e.kind === 'chest' || e.kind === 'secret' || e.kind === 'burn') markWorld();
+        }
+      }
+    }
   } else acc = 0;
   if (now - lastFlush >= 100) {
     lastFlush = now;

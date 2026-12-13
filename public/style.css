@@ -100,3 +100,5 @@ body { background: #08111e; color: #eef3ff; font-family: "Segoe UI", Arial, sans
   .info-players, .legend { grid-template-columns: 1fr; }
 }
 :fullscreen { background: #08111e; }
+/* Команданын прогресс сабы (HUD) */
+.team-progress { margin-top: 3px; font-size: 11px; font-weight: 700; letter-spacing: .2px; color: #dfe8ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
