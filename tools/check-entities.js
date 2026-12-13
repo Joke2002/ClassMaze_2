@@ -115,7 +115,9 @@ assert.equal(createEntities(require('../lib/map'), parseLevel(require('../lib/ma
   ents.interact(0, near(0, lamp.x, lamp.y)); run(ents, 0, [], 0.05); assert.equal(phantoms(), 0, 'От шамды күйгүзө албайт');
   ents.interact(0, near(4, lamp.x, lamp.y)); run(ents, 0, [], 0.05); assert(phantoms() >= 3, 'Чагылган шамды күйгүздү');
 
-  const runes = ofType(ents, 0, 'rune').map(x => x.d).sort((a, b) => a.n - b.n);
+  const defs0 = ents.defsPayload()[0];
+  const runes = ents.runeOrderIds(0).map(i => defs0[i]);       // туура тартип (ар раундда кокус)
+  assert.equal(ents.runeOrder(0).length, runes.length, 'тартип белгилер менен берилет');
   const sec = ofType(ents, 0, 'secret')[0].d;
   ents.interact(0, near(2, runes[1].x, runes[1].y));     // туура эмес тартип
   assert(ents.solidAt(0, sec.x, sec.y0), 'туура эмес тартипте ачылбайт');

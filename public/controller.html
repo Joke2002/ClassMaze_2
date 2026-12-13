@@ -721,6 +721,34 @@ button {
   .jump-area { flex-direction: row-reverse; }
   .act { width: 64px; height: 64px; border-radius: 50%; font-size: 15px; }
 }
+/* Ден соолук, калпак, жашыруун карта, жыгылуу, белгилер, жөндөм, раунддун жыйынтыгы */
+.me-sub { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 3px; font-size: 12px; white-space: nowrap; }
+.act-row { display: flex; gap: 10px; align-items: center; justify-content: center; }
+.act-row .act, .act-row .abl { height: 52px; }
+@media (max-height: 900px) and (orientation: portrait) { .jump { width: min(36vw, 170px) !important; height: min(36vw, 170px) !important; min-width: 130px !important; min-height: 130px !important; } .secret .sym { font-size: 24px; } .secret { font-size: 12px; padding: 7px 10px; } }
+.me-hp { color: #ff6b81; letter-spacing: 1px; }
+.me-hat { color: #ffd86b; font-weight: 700; font-size: 11px; }
+.secret { border: 2px solid #c79bff; border-radius: 14px; padding: 9px 12px; background: linear-gradient(135deg, #2a1650, #160c2e); color: #efe4ff; font-size: 13px; box-shadow: 0 0 18px #9b6bff55; }
+.secret .sym { display: flex; gap: 10px; justify-content: center; margin-top: 6px; font-size: 30px; color: #ffe08a; text-shadow: 0 0 10px #ffcf4a; }
+.secret .sym span { display: flex; flex-direction: column; align-items: center; }
+.secret .sym small { font-size: 11px; color: #cbb8ff; }
+.downcard { border: 2px solid #ff4d6d; border-radius: 14px; padding: 10px 12px; background: #3a0f1a; color: #ffd6de; font-weight: 800; text-align: center; animation: downpulse 1s infinite alternate; }
+@keyframes downpulse { from { box-shadow: 0 0 6px #ff4d6d55; } to { box-shadow: 0 0 22px #ff4d6dcc; } }
+.pings { display: flex; gap: 8px; }
+.pings button { flex: 1; padding: 8px 4px; border: 1px solid #35557a; border-radius: 12px; background: #13233a; color: #dceaff; font-size: 12px; font-weight: 800; touch-action: manipulation; }
+.pings button:active { background: #24456e; }
+.abl { position: relative; width: 78px; height: 58px; border: 2px solid #ffd86b; border-radius: 16px; background: linear-gradient(160deg, #4a3a10, #2a2008); color: #fff2c4; display: flex; flex-direction: column; align-items: center; justify-content: center; touch-action: none; user-select: none; -webkit-user-select: none; overflow: hidden; }
+.abl span { font-size: 22px; line-height: 1; } .abl small { font-size: 8px; font-weight: 800; margin-top: 2px; }
+.abl i { position: absolute; inset: 0; background: rgba(0,0,0,.6); transform-origin: bottom; transform: scaleY(0); }
+.abl.on { transform: scale(.94); }
+.el[data-full] { opacity: .55; }
+body.god { --c: #ffd700; }
+body.god .player-icon { box-shadow: 0 0 22px #ffd700; border-color: #ffd700; }
+.summary { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: rgba(3,8,18,.82); padding: 20px; }
+.summary .box { max-width: 420px; width: 100%; border: 2px solid #ffd86b; border-radius: 18px; padding: 18px; background: linear-gradient(160deg, #1d2a44, #101827); color: #fff; text-align: center; }
+.summary h3 { margin: 0 0 8px; } .summary .aw { margin: 6px 0; padding: 8px; border-radius: 10px; background: #26375a; font-weight: 800; }
+.summary button { margin-top: 12px; padding: 10px 22px; border: 0; border-radius: 12px; background: #3ddc97; color: #062; font-weight: 900; }
+@media (orientation: landscape) and (max-height: 520px) { .pings button { padding: 5px 4px; font-size: 11px; } .abl { width: 64px; height: 64px; border-radius: 50%; } .secret .sym { font-size: 24px; } }
 .joystick-direction.down { position: absolute; left: 50%; bottom: 8%; transform: translateX(-50%); opacity: .5; font-size: 12px; }
 </style>
 </head>
@@ -766,6 +794,7 @@ button {
       <div class="player-details">
         <div id="meName" class="player-name"></div>
         <div id="meElement" class="player-element"></div>
+        <div class="me-sub"><span id="meHp" class="me-hp"></span><span id="meHat" class="me-hat"></span></div>
       </div>
     </div>
 
@@ -774,6 +803,8 @@ button {
   </div>
 
   <div id="rule" class="rule"></div>
+  <div id="downCard" class="downcard hidden"></div>
+  <div id="secretCard" class="secret hidden"></div>
 
   <div class="top-actions">
     <button id="respawnBtn" class="action-btn">
@@ -783,6 +814,12 @@ button {
     <button id="leaveBtn" class="action-btn red">
       ↩ СТИХИЯНЫ АЛМАШТЫРУУ
     </button>
+  </div>
+
+  <div class="pings">
+    <button data-sig="0">📍 Мен бул жерде</button>
+    <button data-sig="1">🆘 Жардам бер</button>
+    <button data-sig="2">👉 Бери кел</button>
   </div>
 
   <div class="controls">
@@ -812,9 +849,15 @@ button {
 
       <div class="jump-label">ACTION</div>
 
+      <div class="act-row">
+      <button id="ablBtn" class="abl hidden" title="✨ Стихиянын жөндөмү (Q)">
+        <span id="ablIcon">✨</span><small id="ablName"></small><i id="ablCd"></i>
+      </button>
+
       <button id="actBtn" class="act" title="E — аракеттенүү: сандык, руна, шам, тор">
         <span>✋ E</span>
       </button>
+      </div>
 
       <button id="jumpBtn" class="jump">
         <span class="arrow">⬆</span>
@@ -827,6 +870,8 @@ button {
 
 
 </div>
+
+<div id="summary" class="summary hidden"></div>
 
 <script src="/socket.io/socket.io.js"></script>
 
@@ -948,7 +993,7 @@ button {
           class="el ${i === chosen ? 'sel' : ''}"
           style="--c:${e.color}"
           data-i="${i}"
-          ${full && i !== chosen ? 'disabled' : ''}
+          ${full && i !== chosen ? 'data-full="1"' : ''}
         >
 
           <span class="el-count">
@@ -969,7 +1014,7 @@ button {
 
     const b = ev.target.closest('.el');
 
-    if (!b || b.disabled) return;
+    if (!b) return;
 
     chosen = Number(b.dataset.i);
 
@@ -1158,20 +1203,29 @@ button {
     $('meElement').textContent = `${p.team === 0 ? '🔵 BLUE' : '🔴 RED'} · ${e.name.toUpperCase()} ELEMENT`;
 
     renderLives(p.teamLives ?? p.lives, !firstShow);
+    renderHp(p); renderAbility(p.abl);
+    document.body.classList.toggle('god', !!p.god);
+    if (p.god) {
+      $('meIcon').textContent = '👑'; $('meElement').textContent = `${p.team === 0 ? '🔵 BLUE' : '🔴 RED'} · БАШ КААРМАН · БАРДЫК СТИХИЯ`; }
+    $('meHat').textContent = p.hat ? `${p.hat.icon ? p.hat.icon + ' ' : ''}${p.hat.coins} 🪙${p.hat.next ? ` → ${p.hat.next.icon} ${p.hat.next.need}` : ''}` : '';
+    if (p.st !== 'down') { $('downCard').classList.add('hidden'); clearInterval(downTimer); }
+    if (p.phase !== 'playing' && p.phase !== 'paused') $('secretCard').classList.add('hidden');
 
 
     $('rule').innerHTML =
       `Сен <b>${p.team === 0 ? 'КӨК' : 'КЫЗЫЛ'} командадасың</b>. <b>${e.icon} ${e.pool}</b> бассейнинен гана өт; командаңдын 5 негизги жашоосун сакта; эки кошумча жүрөк менен жалпы 7ге чейин жеткир. Газ 5 секунд кооптуу, 3 секунд коопсуз!`; 
+    if (p.god) $('rule').innerHTML = '👑 <b>Сен баш каармансың.</b> Бассейн, тикенек, газ, замбирек жана душмандар зыян келтирбейт; бардык которгучтарды, торду жана шамды колдоно аласың. ✨ — учуу (дубалдан өтөсүң), W/S — өйдө-ылдый. Командага саналбайсың: досторуңа жардам бер же тоскоолдук жарат!';
 
     document.documentElement.style.setProperty('--c', e.color);
 
     $('leaveBtn').classList.toggle(
       'hidden',
-      p.phase === 'playing' || p.phase === 'paused'
+      !p.god && (p.phase === 'playing' || p.phase === 'paused')
     );
 
     $('respawnBtn').disabled =
-      p.phase !== 'playing' || p.st !== 'alive';
+      p.phase !== 'playing' || (p.st !== 'alive' && p.st !== 'down');
+    $('respawnBtn').textContent = p.st === 'down' ? '🛟 КҮТПӨЙ КАЙТУУ (−1 ЖАШОО)' : '🛟 CHECKPOINT';
 
     if (p.phase === 'won' || p.phase === 'lost') {
 
@@ -1468,6 +1522,86 @@ button {
   actBtn.addEventListener('lostpointercapture', endAct);
 
   // ==================================
+  // ✨ ABILITY BUTTON (bit 64) + 📍 SIGNALS
+  // ==================================
+
+  const ablBtn = $('ablBtn');
+  let ablPointer = null, ablCdUntil = 0, ablCdTotal = 1;
+  ablBtn.addEventListener('pointerdown', e => {
+    if (!joined) return; e.preventDefault(); if (ablPointer !== null) return;
+    ablPointer = e.pointerId; try { ablBtn.setPointerCapture(e.pointerId); } catch (_) {}
+    ablBtn.classList.add('on'); setBit(64, true);
+  });
+  function endAbl(e) { if (ablPointer !== e.pointerId) return; ablPointer = null; ablBtn.classList.remove('on'); setBit(64, false); }
+  ablBtn.addEventListener('pointerup', endAbl); ablBtn.addEventListener('pointercancel', endAbl); ablBtn.addEventListener('lostpointercapture', endAbl);
+  function renderAbility(a) {
+    ablBtn.classList.toggle('hidden', !a);
+    if (!a) return;
+    $('ablIcon').textContent = a.icon; $('ablName').textContent = a.fly ? 'Учуп жатасың' : a.name;
+    if (a.cdMs > 0) { ablCdUntil = Date.now() + a.cdMs; ablCdTotal = Math.max(a.cdMs, 1); }
+  }
+  (function cdLoop() {
+    const left = Math.max(0, ablCdUntil - Date.now());
+    $('ablCd').style.transform = `scaleY(${left / ablCdTotal})`;
+    requestAnimationFrame(cdLoop);
+  })();
+
+  document.querySelector('.pings').addEventListener('click', e => {
+    const b = e.target.closest('button[data-sig]'); if (!b || !joined) return;
+    socket.emit('signal', Number(b.dataset.sig));
+    if (navigator.vibrate) navigator.vibrate(30);
+  });
+  addEventListener('keydown', e => {
+    if (!joined || document.activeElement === $('name')) return;
+    const k = { Digit1: 0, Digit2: 1, Digit3: 2 }[e.code];
+    if (k !== undefined) socket.emit('signal', k);
+  });
+
+  // 🔮 Жашыруун маалымат — ушул оюнчунун телефонунда гана
+  socket.on('secret', card => {
+    const box = $('secretCard');
+    box.innerHTML = `<b>${card.title}</b><div>${card.text}</div><div class="sym">${card.symbols.map((s, i) => `<span>${s}<small>${i + 1}</small></span>`).join('')}</div>`;
+    box.classList.remove('hidden');
+    if (navigator.vibrate) navigator.vibrate([60, 40, 60]);
+  });
+  // 🆘 Жыгылуу
+  let downTimer = null;
+  socket.on('down', d => {
+    const box = $('downCard'), until = Date.now() + d.ms;
+    box.classList.remove('hidden');
+    clearInterval(downTimer);
+    const tick = () => {
+      const s = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+      box.innerHTML = `🆘 Жыгылдың: ${d.reason}<br>Досуң жаныңа келип 2 секунд турса — тирилесиң! (${s} с)`;
+      if (s <= 0) clearInterval(downTimer);
+    };
+    tick(); downTimer = setInterval(tick, 250);
+    if (navigator.vibrate) navigator.vibrate(300);
+  });
+  socket.on('hurt', d => {
+    if (navigator.vibrate) navigator.vibrate(90);
+    document.body.classList.remove('flash'); void document.body.offsetWidth; document.body.classList.add('flash');
+    if (me) { me.hp = d.hp; me.maxHp = d.maxHp; renderHp(me); }
+  });
+  function renderHp(p) {
+    const max = p.maxHp || 3, hp = Math.max(0, Math.min(max, p.hp ?? max));
+    $('meHp').textContent = p.god ? '∞ өлбөс' : '❤'.repeat(hp) + '♡'.repeat(max - hp);
+  }
+  // 🏅 Раунддун жыйынтыгы
+  socket.on('round-summary', d => {
+    const box = $('summary');
+    box.innerHTML = `<div class="box"><h3>🏅 Раунддун жыйынтыгы</h3>
+      <div>+${d.coins} 🪙 · бардыгы ${d.total} 🪙</div>
+      ${d.awards.map(a => `<div class="aw">${a.icon} ${a.title}<br><small>${a.detail}</small></div>`).join('') || '<div class="aw">Кийинки раундда сыйлык сеники болот! 💪</div>'}
+      ${d.newHat ? `<div class="aw">🎉 Жаңы калпак: ${d.newHat.icon} ${d.newHat.name}</div>` : ''}
+      <button type="button">OK</button></div>`;
+    box.classList.remove('hidden');
+    box.querySelector('button').onclick = () => box.classList.add('hidden');
+    setTimeout(() => box.classList.add('hidden'), 12000);
+    if (navigator.vibrate) navigator.vibrate([80, 50, 80, 50, 160]);
+  });
+
+  // ==================================
   // KEYBOARD SUPPORT FOR TESTING
   // ==================================
 
@@ -1485,7 +1619,8 @@ button {
     Space: 4,
     ArrowDown: 16,
     KeyS: 16,
-    KeyE: 32
+    KeyE: 32,
+    KeyQ: 64
 
   };
 

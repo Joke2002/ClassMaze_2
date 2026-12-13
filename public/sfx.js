@@ -48,7 +48,18 @@ window.ClassMazeSfx = (() => {
     door: () => { noise(0.5, 0.25, 250, 0.8); tone(110, 0.5, 'triangle', 0.25, 0.8); },
     portal: () => { tone(300, 1.2, 'sine', 0.3, 3); tone(450, 1.2, 'sine', 0.2, 2.5, 0.1); },
     crystal: () => { tone(1320, 0.18, 'sine', 0.25); tone(1760, 0.25, 'sine', 0.2, 1, 0.06); },
-    trap: () => noise(0.25, 0.25, 1500, 1)
+    trap: () => noise(0.25, 0.25, 1500, 1),
+    ping: e => { const f = [660, 440, 880][e.type || 0]; tone(f, 0.12, 'sine', 0.35); tone(f * 1.5, 0.18, 'sine', 0.25, 1, 0.1); },
+    down: () => tone(392, 0.6, 'triangle', 0.3, 0.5),
+    'revive-player': () => [392, 494, 587, 784].forEach((f, k) => tone(f, 0.2, 'triangle', 0.3, 0, k * 0.06)),
+    note: () => noise(0.2, 0.15, 3500, 3),
+    stun: () => tone(1200, 0.3, 'sine', 0.2, 0.5),
+    'ability-flare': () => { noise(0.4, 0.4, 700, 0.7); tone(200, 0.3, 'sawtooth', 0.2, 2); },
+    'ability-heal': () => [523, 784, 1047].forEach((f, k) => tone(f, 0.3, 'sine', 0.22, 0, k * 0.05)),
+    'ability-stone': () => { tone(90, 0.25, 'square', 0.3, 0.6); noise(0.15, 0.3, 400); },
+    'ability-dash': () => noise(0.18, 0.3, 2500, 1.5),
+    'ability-airjump': () => tone(500, 0.15, 'sine', 0.25, 1.8),
+    'ability-god-fly': () => [784, 988, 1175].forEach((f, k) => tone(f, 0.18, 'triangle', 0.25, 0, k * 0.05))
   };
   function play(kind, e = {}) { const f = SOUNDS[kind]; if (f) try { f(e); } catch (_) { /* үн милдеттүү эмес */ } }
   // Жер астынын бүдөмүк үнү: haunted картада гана

@@ -176,15 +176,13 @@ window.ClassMazeEntities = (() => {
       ctx.fillStyle = `rgba(255,220,90,${0.35 + Math.sin(t * 4) * 0.15})`; ctx.fillRect(bx + 3, by - 1, 20, 3);
     } else { ctx.fillStyle = '#6f4220'; ctx.beginPath(); ctx.roundRect(bx, by - 8, 26, 9, [6, 6, 0, 0]); ctx.fill(); ctx.fillStyle = '#d9a63a'; ctx.fillRect(bx, by - 2, 26, 2); }
   }
-  function rune(ctx, x, y, d, lit, t) {
-    ctx.fillStyle = '#4a4458'; ctx.beginPath(); ctx.roundRect(x - 9, y - 12, 18, 28, [8, 8, 2, 2]); ctx.fill();
-    ctx.strokeStyle = lit ? '#ffd86b' : 'rgba(170,150,230,0.55)'; ctx.lineWidth = 1.6;
-    if (lit) { ctx.shadowColor = '#ffd86b'; ctx.shadowBlur = 10; }
-    ctx.beginPath(); const s = (d.n * 2.1) % TAU;
-    for (let k = 0; k <= 3; k++) { const a = k / 3 * TAU + s; const px = x + Math.cos(a) * 5, py = y + Math.sin(a) * 5 - 2; k ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
-    ctx.stroke(); ctx.shadowBlur = 0;
-    // кыйытма: таштын түбүндөгү чекиттердин саны = кезеги (жакындан караганда гана көрүнөт)
-    ctx.fillStyle = 'rgba(200,190,240,0.35)'; for (let k = 0; k < d.n; k++) ctx.fillRect(x - 5 + k * 4, y + 11, 2, 2);
+  // Белги ар бир раундда кокус; анын тартибин бир гана оюнчу телефонунан көрөт
+  const RUNE_SYMBOLS = ['☽', '✦', '☥', '♆', '⚚', '☄', '♅', '⚝'];
+  function rune(ctx, x, y, d, lit, t, symIdx) {
+    ctx.fillStyle = '#4a4458'; ctx.beginPath(); ctx.roundRect(x - 10, y - 13, 20, 30, [9, 9, 2, 2]); ctx.fill();
+    ctx.save(); ctx.font = 'bold 15px "Segoe UI Symbol", Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = lit ? '#ffe08a' : 'rgba(190,170,250,0.8)'; if (lit) { ctx.shadowColor = '#ffd86b'; ctx.shadowBlur = 12; }
+    ctx.fillText(RUNE_SYMBOLS[symIdx || 0] || '✦', x, y - 1); ctx.restore();
   }
   function lamp(ctx, x, y, lit, t) {
     ctx.fillStyle = '#2d2a36'; ctx.fillRect(x - 2, y - 2, 4, 18); ctx.fillRect(x - 7, y + 14, 14, 3);
@@ -216,7 +214,8 @@ window.ClassMazeEntities = (() => {
     if (!defs || !states) return;
     for (let i = 0; i < defs.length; i++) {
       const d = defs[i], s = states[i]; if (!s) continue;
-      const [x, y, st, f, ex] = s;
+      const [x, y, st, f, ex, stunned] = s;
+      if (stunned) { ctx.fillStyle = '#ffe66b'; for (let k = 0; k < 3; k++) { const a = t * 5 + k * 2.1; ctx.font = '9px Arial'; ctx.textAlign = 'center'; ctx.fillText('✦', x + Math.cos(a) * 12, y - 20 + Math.sin(a) * 4); } }
       if (x < vx0 - 80 || x > vx1 + 80 || y < vy0 - 400 || y > vy1 + 120) { if (d.type !== 'ladder' && d.type !== 'spider' && d.type !== 'laser') continue; }
       switch (d.type) {
         case 'ladder': ladder(ctx, d); break;
@@ -234,7 +233,7 @@ window.ClassMazeEntities = (() => {
         case 'worm': worm(ctx, x, y, st, t); break;
         case 'ghost': ghost(ctx, x, y, f, st, t, i); break;
         case 'chest': chest(ctx, x, y, st === 8 || st === 1, t); break;
-        case 'rune': rune(ctx, x, y, d, st === 1, t); break;
+        case 'rune': rune(ctx, x, y, d, st === 1, t, ex); break;
         case 'lamp': lamp(ctx, x, y, st === 1, t); break;
         case 'webwall': webwall(ctx, d, st === 8, t); break;
         case 'secret': secret(ctx, d, st === 8); break;
@@ -257,8 +256,41 @@ window.ClassMazeEntities = (() => {
     }
   }
   // Оюнчулардын үстүнө: кайра чыккандан кийинки коргоо көбүгү
-  function overlay(ctx, players, t, pw, ph) {
+  const HAT_ICONS = ['', '🧢', '🎩', '⛑️'];
+  const PING = ['📍', '🆘', '👉'];
+  function overlay(ctx, players, t, pw, ph, ex = {}) {
     for (const p of players) {
+      const cx = p.x + pw / 2;
+      if (p.f & 4096) {                                   // 👑 баш каарман: алтын аура жана таажы
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        const g = ctx.createRadialGradient(cx, p.y + ph / 2, 2, cx, p.y + ph / 2, 30);
+        g.addColorStop(0, `hsla(${(t * 90) % 360},100%,70%,0.45)`); g.addColorStop(1, 'rgba(255,215,0,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, p.y + ph / 2, 30, 0, TAU); ctx.fill(); ctx.restore();
+        ctx.font = '15px Arial'; ctx.textAlign = 'center'; ctx.fillText('👑', cx, p.y - 4 + Math.sin(t * 4) * 1.5);
+        if (p.f & (1 << 19)) { ctx.font = 'bold 8px Arial'; ctx.fillStyle = '#ffe680'; ctx.fillText('✈', cx + 14, p.y + 4); }
+      } else {
+        const hat = (p.f >> 17) & 3;
+        if (hat) { ctx.font = '12px Arial'; ctx.textAlign = 'center'; ctx.fillText(HAT_ICONS[hat], cx, p.y - 1); }
+      }
+      if (p.f & 8192) {                                   // 🆘 жыгылган: боз көлөкө жана тирилтүү айлампасы
+        ctx.save(); ctx.fillStyle = 'rgba(20,24,40,0.55)'; ctx.fillRect(p.x - 2, p.y - 2, pw + 4, ph + 4);
+        const prog = ((p.f >> 14) & 7) / 7;
+        ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, p.y - 16, 10, 0, TAU); ctx.stroke();
+        if (prog > 0) { ctx.strokeStyle = '#3ddc97'; ctx.beginPath(); ctx.arc(cx, p.y - 16, 10, -Math.PI / 2, -Math.PI / 2 + prog * TAU); ctx.stroke(); }
+        ctx.font = '12px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(Math.floor(t * 3) % 2 ? '🆘' : '💔', cx, p.y - 16);
+        ctx.restore();
+      }
+      const pg = ex.pings && ex.pings.get(p.n);
+      if (pg && ex.now - pg.t0 < 3200) {                  // 📍 белги
+        const age = (ex.now - pg.t0) / 1000, bob = Math.sin(age * 8) * 3, a = age > 2.6 ? (3.2 - age) / 0.6 : 1;
+        ctx.save(); ctx.globalAlpha = Math.max(0, a);
+        ctx.fillStyle = ['#2f9bff', '#ff4d6d', '#3ddc97'][pg.type]; ctx.beginPath(); ctx.roundRect(cx - 15, p.y - 50 + bob, 30, 24, 8); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(cx - 5, p.y - 27 + bob); ctx.lineTo(cx + 5, p.y - 27 + bob); ctx.lineTo(cx, p.y - 20 + bob); ctx.fill();
+        ctx.font = '15px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(PING[pg.type], cx, p.y - 38 + bob);
+        ctx.strokeStyle = ['#2f9bff', '#ff4d6d', '#3ddc97'][pg.type]; ctx.lineWidth = 2; ctx.globalAlpha = Math.max(0, a) * (1 - (age % 0.8) / 0.8);
+        ctx.beginPath(); ctx.arc(cx, p.y + ph / 2, 14 + (age % 0.8) * 40, 0, TAU); ctx.stroke();
+        ctx.restore();
+      } else if (pg) ex.pings.delete(p.n);
       const hp = (p.f >> 10) & 3;
       if (hp > 0 && hp < 3 && !(p.f & (8 | 16))) for (let k = 0; k < 3; k++) {   // ден соолук (3тен аз болсо гана)
         ctx.fillStyle = k < hp ? '#ff4d6d' : 'rgba(255,255,255,0.25)'; ctx.beginPath(); ctx.arc(p.x + pw / 2 - 7 + k * 7, p.y - 22, 2.6, 0, TAU); ctx.fill();
@@ -271,13 +303,23 @@ window.ClassMazeEntities = (() => {
   // Окуялар → бөлүкчөлөр
   function onFx(list, emit) {
     for (const e of list) {
-      const n = { stomp: 14, chest: 26, rune: 12, runefail: 10, secret: 30, burn: 34, lamp: 20, crumble: 10, worm: 8, 'guardian-hit': 18, 'guardian-down': 40, revive: 6, deny: 0, spider: 0, hurt: 12 }[e.kind] || 0;
-      const col = { stomp: '#efe7d2', chest: '#ffd34a', rune: '#ffd86b', runefail: '#9aa0b8', secret: '#c79bff', burn: '#ff8a33', lamp: '#bfe9ff', crumble: '#8a8496', worm: '#6b4a2a', 'guardian-hit': '#ff3b6b', 'guardian-down': '#ff9fd0', revive: '#efe7d2', hurt: '#ff4d6d' }[e.kind] || '#fff';
+      const n = { stomp: 14, chest: 26, rune: 12, runefail: 10, secret: 30, burn: 34, lamp: 20, crumble: 10, worm: 8, 'guardian-hit': 18, 'guardian-down': 40, revive: 6, deny: 0, spider: 0, hurt: 12, down: 16, 'revive-player': 26, note: 8, stun: 22, 'ability-flare': 34, 'ability-heal': 26, 'ability-stone': 12, 'ability-dash': 14, 'ability-airjump': 10, 'ability-god-fly': 20 }[e.kind] || 0;
+      const col = { stomp: '#efe7d2', chest: '#ffd34a', rune: '#ffd86b', runefail: '#9aa0b8', secret: '#c79bff', burn: '#ff8a33', lamp: '#bfe9ff', crumble: '#8a8496', worm: '#6b4a2a', 'guardian-hit': '#ff3b6b', 'guardian-down': '#ff9fd0', revive: '#efe7d2', hurt: '#ff4d6d', down: '#9aa0b8', 'revive-player': '#3ddc97', note: '#f5e6b8', stun: '#ffe66b', 'ability-flare': '#ff8a33', 'ability-heal': '#5fffb0', 'ability-stone': '#c9a46a', 'ability-dash': '#ffe14d', 'ability-airjump': '#e6fbff', 'ability-god-fly': '#ffd700' }[e.kind] || '#fff';
       for (let k = 0; k < n; k++) {
         const a = Math.random() * TAU, sp = 40 + Math.random() * 140;
-        emit({ x: e.x, y: e.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60, ay: 260, life: 0.9, max: 0.9, size: 1.2 + Math.random() * 1.8, color: col, add: ['chest', 'rune', 'secret', 'burn', 'lamp', 'guardian-down'].includes(e.kind) });
+        emit({ x: e.x, y: e.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60, ay: 260, life: 0.9, max: 0.9, size: 1.2 + Math.random() * 1.8, color: col, add: ['chest', 'rune', 'secret', 'burn', 'lamp', 'guardian-down', 'revive-player', 'stun', 'ability-flare', 'ability-heal', 'ability-dash', 'ability-god-fly'].includes(e.kind) });
       }
     }
   }
-  return { draw, lights, overlay, onFx };
+  // 🪨 Жер курган убактылуу таш аянтчалар: [x, y, w, калган мс]
+  function drawConjured(ctx, list, t) {
+    for (const [x, y, w, left] of list) {
+      ctx.save(); if (left < 900 && Math.floor(t * 10) % 2) ctx.globalAlpha = 0.45;
+      const gr = ctx.createLinearGradient(0, y, 0, y + 12); gr.addColorStop(0, '#c9a46a'); gr.addColorStop(1, '#6b4a22');
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.roundRect(x, y, w, 12, 4); ctx.fill();
+      ctx.strokeStyle = '#3b2a14'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + w / 3, y); ctx.lineTo(x + w / 3 - 3, y + 12); ctx.moveTo(x + 2 * w / 3, y); ctx.lineTo(x + 2 * w / 3 + 2, y + 12); ctx.stroke();
+      ctx.restore();
+    }
+  }
+  return { draw, lights, overlay, onFx, drawConjured };
 })();

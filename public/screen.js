@@ -107,17 +107,20 @@
     if (clockOffset === null || off < clockOffset - 1000) clockOffset = off;
     else clockOffset = off < clockOffset ? off : clockOffset + (off - clockOffset) * 0.02;
     if (snaps.length && s.t <= snaps[snaps.length - 1].t) snaps.length = 0;
-    snaps.push({ t: s.t, m: new Map(s.p.map(a => [a[0], a])), e: s.e || null });
+    snaps.push({ t: s.t, m: new Map(s.p.map(a => [a[0], a])), e: s.e || null, c: s.c || null });
     if (snaps.length > 40) snaps.splice(0, snaps.length - 40);
   });
   socket.on('msg', pushFeed);
+  const pings = new Map();     // оюнчунун номери → { type, t0 } (📍 белгилер)
   socket.on('fx', list => {
     if (!Array.isArray(list)) return;
+    for (const e of list) if (e.kind === 'ping') pings.set(e.n, { type: e.type, t0: performance.now() });
     if (EX) EX.onFx(list, emit);
     if (SFX) for (const e of list) if (renderTeams.includes(e.team)) SFX.play(e.kind, e);
   });
 
-  fetch('/teacher-key').then(r => r.ok ? r.json() : null).then(d => { teacherKey = d && d.key; updateUI(); }).catch(() => updateUI());
+  let teacherInfo = null;
+  fetch('/teacher-key').then(r => r.ok ? r.json() : null).then(d => { teacherKey = d && d.key; teacherInfo = d; updateUI(); }).catch(() => updateUI());
 
 
   async function loadMapOptions() {
@@ -152,6 +155,8 @@
 
 
   const teacher = (action, extra) => { if (teacherKey) socket.emit('teacher', Object.assign({ key: teacherKey, action }, extra)); };
+  // Кошумча модулдар (public/extras.js) үчүн ачык интерфейс
+  window.ClassMazeScreen = { socket, teacher, get W() { return W; }, get L() { return L; }, isTeacher: () => !!teacherKey, teacherInfo: () => teacherInfo };
   async function enterFullscreen() {
     try {
       if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
@@ -283,7 +288,7 @@
   function updateUI() {
     if (!W || !L) return;
     const titles = { lobby: 'Соберите одну или две полные команды', playing: `Гонка ${W.round}`, paused: 'Пауза', won: `Победа: ${W.teamNames[W.winner] || 'команда'}`, lost: 'Обе команды проиграли' };
-    $('playerCount').textContent = `${W.players.length} / 10`;
+    $('playerCount').textContent = `${W.players.filter(p => !p.god).length} / 10`;
     $('phaseTitle').textContent = titles[W.phase] || '';
     $('playersList').innerHTML = [0, 1].map(team => `<div class="team-roster"><b>${W.teamNames[team]}</b></div>`).join('');
     $('teamStats').innerHTML = '';
@@ -292,8 +297,10 @@
     $('mapSelect').disabled =
     !t || W.phase === 'playing' || W.phase === 'paused';
     $('teacherNote').classList.toggle('hidden', t);
-    const counts = [0, 1].map(team => W.players.filter(p => p.team === team).length);
-    const ready = counts.some(n => n === 5) && counts.every((n, team) => n === 0 || (n === 5 && W.teams[team].missing.length === 0));
+    // 👑 баш каарман командага саналбайт, бирок аны менен команда толук деп эсептелет (жалгыз тест)
+    const counts = [0, 1].map(team => W.players.filter(p => p.team === team && !p.god).length);
+    const gods = [0, 1].map(team => W.players.some(p => p.team === team && p.god));
+    const ready = counts.some((n, team) => n === 5 || gods[team]) && counts.every((n, team) => gods[team] || n === 0 || (n === 5 && W.teams[team].missing.length === 0));
     $('btnStart').disabled = !t || W.phase === 'playing' || W.phase === 'paused' || !ready;
     $('btnStart').title = ready ? (counts.some(n => n === 0) ? 'Одна команда начнёт игру на одной половине карты и с одной камерой.' : 'Обе команды готовы к гонке.') : 'Нужна хотя бы одна полная команда из 5 игроков; в каждой участвующей команде — по одному игроку каждой стихии.';
     $('btnStart').textContent = W.phase === 'won' || W.phase === 'lost' ? '▶ Новый раунд' : '▶ Старт';
@@ -1559,10 +1566,12 @@
         ctx.save(); ctx.shadowColor = '#ff9b58'; ctx.shadowBlur = 12; ctx.fillStyle = '#ffe0ad'; ctx.beginPath(); ctx.arc(shot.x, shot.y, 5, 0, 6.28); ctx.fill(); ctx.restore();
       }
       if (entFrame) EX.draw(ctx, L.entitiesByTeam[tm], entFrame[tm], t, vx0, vx1, vy0, vy1);
+      const lastSnap = snaps[snaps.length - 1];
+      if (EX && lastSnap && lastSnap.c && lastSnap.c[tm]) EX.drawConjured(ctx, lastSnap.c[tm], t);
     }
     drawParticles(false, vx0, vx1, vy0, vy1);
     for (const p of viewPlayers) { const pm = meta.get(p.n); if (pm) drawPlayer(pm, p, t, dt); }
-    if (EX) EX.overlay(ctx, viewPlayers, t, L.pw, L.ph);
+    if (EX) EX.overlay(ctx, viewPlayers, t, L.pw, L.ph, { pings, now: performance.now(), hats: W && W.hats, meta });
     const lights = collectLights(viewPlayers, t, vx0, vx1, vy0, vy1);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     drawLighting(lights, ox, oy, t);
