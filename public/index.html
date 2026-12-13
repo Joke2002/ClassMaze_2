@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
+<meta name="theme-color" content="#08111e">
+<title>ClassMaze Elements — Team Race</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <audio id="bgMusic" loop preload="auto"><source src="sounds/music_game.mp3" type="audio/mpeg"></audio>
+
+  <header class="topbar" id="teacherBar">
+    <div class="brand-block">
+      <div class="brand">🧭 CLASSMAZE <span>ELEMENTS</span></div>
+      <div class="subtitle">КОМАНДНАЯ ГОНКА · 5 ИГРОКОВ НА КАЖДОЙ СТОРОНЕ</div>
+    </div>
+    <div class="top-actions">
+      <span id="teacherNote" class="teacher-note hidden">Управление доступно на компьютере учителя</span>
+      <button id="btnQr" class="btn secondary" data-sound="click">📱 Игроки</button>
+      <select id="mapSelect" class="btn secondary teacher">
+        <option value="default">🏰 Негизги карта</option>
+      </select>
+      <button id="btnStart" class="btn primary teacher" data-sound="start">▶ Старт</button>
+      <button id="btnPause" class="btn secondary teacher" data-sound="pause">⏸ Пауза</button>
+      <button id="btnReset" class="btn danger teacher" data-sound="click">↻ Сброс</button>
+      <button id="btnInfo" class="btn secondary" data-sound="click">ⓘ Информация</button>
+      <button id="btnFullscreen" class="btn secondary" data-sound="click" title="Полноэкранный режим">⛶</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="stage">
+      <div id="canvasWrap" class="canvas-wrap">
+        <canvas id="game"></canvas>
+        <div class="split-divider" aria-hidden="true"></div>
+        <section id="teamHud0" class="team-hud blue-hud" aria-label="Синяя команда">
+          <div class="hud-head"><span class="team-name">🔵 СИНИЕ</span><span id="teamTime0" class="team-time">0:00</span><span id="teamLives0" class="team-lives">♥ ♥ ♥ ♥ ♥</span></div>
+          <div id="teamPlayers0" class="team-players"></div>
+        </section>
+        <section id="teamHud1" class="team-hud red-hud" aria-label="Красная команда">
+          <div class="hud-head"><span class="team-name">🔴 КРАСНЫЕ</span><span id="teamTime1" class="team-time">0:00</span><span id="teamLives1" class="team-lives">♥ ♥ ♥ ♥ ♥</span></div>
+          <div id="teamPlayers1" class="team-players"></div>
+        </section>
+        <div id="overlay" class="overlay">
+          <div class="overlay-card">
+            <div class="overlay-icon">🔥 💧 🌪️ 🪨 ⚡</div>
+            <h2>Две команды — одна гонка</h2>
+            <p>В каждой команде должно быть ровно пять игроков: по одному на каждую стихию. Собирайтесь, помогайте друг другу и первыми доберитесь до портала!</p>
+            <button id="overlayJoin" class="btn primary">📱 Подключить игроков</button>
+          </div>
+        </div>
+        <div id="feed" class="feed"></div>
+      </div>
+      <div class="legacy-hidden" aria-hidden="true">
+        <div id="phaseTitle"></div><span id="timer">0:00</span><span id="playerCount">0/10</span>
+        <div id="teamStats"></div>
+      </div>
+    </section>
+    <aside class="side hidden" aria-hidden="true">
+      <div id="playersList"></div><div id="legend"></div>
+    </aside>
+  </main>
+
+  <div id="infoModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="infoTitle">
+    <div class="modal-card info-card">
+      <button id="closeInfo" class="modal-close" aria-label="Закрыть">×</button>
+      <h2 id="infoTitle">ⓘ Информация об игре</h2>
+      <div id="infoStatus" class="info-status"></div>
+      <div id="infoPlayers" class="info-players"></div>
+      <h3>Правила</h3>
+      <ol class="mission">
+        <li>В каждой команде ровно 5 игроков: Огонь, Вода, Воздух, Земля и Молния.</li>
+        <li>У каждой команды 5 стартовых жизней. На маршруте можно найти только 2 сердца и получить максимум 2 дополнительные жизни.</li>
+        <li>При гибели любого участника команда теряет одну жизнь; когда запас исчерпан, команда проигрывает.</li>
+        <li>Игроки проходят сквозь друг друга, но могут вставать на головы напарников.</li>
+        <li>Кнопки отключения находятся рядом с пушками на безопасных площадках. Коснитесь кнопки, чтобы выключить соответствующую пушку.</li>
+        <li>Газовое облако находится в зоне с наименьшим числом ловушек: 5 секунд оно опасно, затем 3 секунды безопасно.</li>
+        <li>Каждый флажок — чекпоинт. Последний достигнутый флажок становится точкой возрождения.</li>
+        <li>Если участвуют две команды, экран делится пополам и у каждой своя камера. Если пришла только одна полная команда, она играет на всю карту с одной камерой.</li>
+        <li>У каждой участвующей команды свой таймер. После финиша или поражения её таймер останавливается, а другая команда продолжает.</li>
+        <li>Раунд заканчивается только тогда, когда обе команды финишировали или проиграли.</li>
+      </ol>
+      <h3>Стихии и опасности</h3>
+      <div id="legend" class="legend"></div>
+      <div id="infoFeed" class="info-feed"></div>
+    </div>
+  </div>
+
+  <div id="qrModal" class="modal hidden">
+    <div class="modal-card">
+      <button id="closeQr" class="modal-close" aria-label="Закрыть">×</button>
+      <h2>📱 Подключение игроков</h2>
+      <p>Отсканируйте QR-код телефоном</p>
+      <img id="qrImage" src="/qr.png" alt="QR-код">
+      <p class="muted">Или откройте адрес на телефоне:</p>
+      <a id="phoneLink" href="#" target="_blank" rel="noreferrer">Подготовка адреса...</a>
+      <div id="addrList" class="addr-list"></div>
+      <details class="help">
+        <summary>Телефон не подключается?</summary>
+        <ol>
+          <li>Телефон и компьютер должны быть в одной Wi-Fi-сети.</li>
+          <li>Попробуйте другой сетевой адрес из списка.</li>
+          <li>Запустите firewall-allow.cmd от имени администратора.</li>
+        </ol>
+      </details>
+    </div>
+  </div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="haunted-theme.js"></script>
+<script src="screen.js"></script>
+<script>
+const bgMusic = document.getElementById('bgMusic');
+bgMusic.volume = 0.18;
+let musicStarted = false;
+async function startMusic() {
+  if (musicStarted) return;
+  try { await bgMusic.play(); musicStarted = true; document.removeEventListener('click', startMusic); document.removeEventListener('keydown', startMusic); }
+  catch (_) {}
+}
+document.addEventListener('click', startMusic);
+document.addEventListener('keydown', startMusic);
+const soundFiles = { click:'/sounds/click.mp3', start:'/sounds/start.mp3', pause:'/sounds/pause.mp3', death:'/sounds/death.mp3', victory:'/sounds/victory.mp3' };
+const gameSounds = {};
+for (const [name, src] of Object.entries(soundFiles)) { gameSounds[name] = new Audio(src); gameSounds[name].preload = 'auto'; }
+function playGameSound(name, volume = 0.45) { const sound = gameSounds[name]; if (!sound) return; const audio = sound.cloneNode(); audio.volume = volume; audio.play().catch(() => {}); }
+document.addEventListener('click', event => { const button = event.target.closest('button'); if (button && !button.disabled) playGameSound(button.dataset.sound || 'click'); });
+</script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+{
+  "name": "classmaze-elements",
+  "version": "4.6.0",
+  "description": "ClassMaze Elements — двухкомандная зеркальная гонка-платформер на 5 стихий",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "check-map": "node --max-old-space-size=4096 tools/check-map.js",
+    "build-map": "node tools/build-map.js",
+    "check-race": "node tools/check-race.js",
+    "start:hard": "node tools/start-hard.js",
+    "check:all": "node tools/check-race.js && node tools/check-race.js maps/map-hard.js && node tools/check-hard-map.js && node tools/check-map.js --fast && node tools/check-map.js maps/map-hard.js --fast && node tools/check-haunted-map.js && node tools/check-map.js maps/haunted-dungeon.js --fast",
+    "start:haunted": "node tools/start-haunted.js",
+    "build-haunted": "node tools/build-haunted.js --force",
+    "check-haunted": "node tools/check-haunted-map.js && node tools/check-map.js maps/haunted-dungeon.js --fast"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "qrcode": "^1.5.4",
+    "socket.io": "^4.8.4"
+  }
+}

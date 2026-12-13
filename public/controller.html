@@ -1,0 +1,1552 @@
+
+<!DOCTYPE html>
+<html lang="ky">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#080e1c">
+<meta name="mobile-web-app-capable" content="yes">
+<title>CLASSMAZE — Game Controller</title>
+
+<style>
+:root {
+  --bg: #080e1c;
+  --panel: #101b30;
+  --panel2: #14233c;
+  --cyan: #43e5ff;
+  --blue: #347bff;
+  --green: #3ee6b0;
+  --text: #eff6ff;
+  --muted: #8ca4c4;
+  --red: #ff647c;
+  --c: #43e5ff;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Segoe UI", Arial, sans-serif;
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  user-select: none;
+  -webkit-user-select: none;
+  background:
+    radial-gradient(ellipse at 50% -20%, #1b4167 0%, transparent 55%),
+    radial-gradient(ellipse at 10% 100%, #102b4b 0%, transparent 45%),
+    #080e1c;
+}
+
+button, input {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* STATUS */
+
+#status {
+  flex: 0 0 auto;
+  margin: 10px 14px 0;
+  padding: 11px 14px;
+  min-height: 42px;
+  border: 1px solid #294362;
+  border-radius: 13px;
+  background: rgba(15, 29, 50, .92);
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: center;
+  box-shadow: 0 4px 20px #0003;
+}
+
+/* JOIN SCREEN */
+
+#join {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 18px 18px calc(18px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+
+.logo {
+  text-align: center;
+  margin-bottom: 25px;
+}
+
+.logo-icon {
+  font-size: 48px;
+  filter: drop-shadow(0 0 15px #43e5ff80);
+}
+
+.logo h1 {
+  margin: 5px 0;
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: 5px;
+  background: linear-gradient(90deg, #43e5ff, #8caaff, #ffffff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.logo p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: 2px;
+}
+
+.section-title {
+  color: #d9e8ff;
+  font-size: 13px;
+  font-weight: 800;
+  margin: 15px 0 9px;
+  letter-spacing: 1px;
+}
+
+#name {
+  width: 100%;
+  padding: 16px;
+  border: 1px solid #345071;
+  border-radius: 13px;
+  outline: none;
+  background: #101e34;
+  color: white;
+  font-size: 17px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+#name:focus {
+  border-color: var(--cyan);
+  box-shadow: 0 0 15px #43e5ff25;
+}
+
+#name::placeholder {
+  color: #7087a6;
+}
+
+.els {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+
+.el {
+  position: relative;
+  min-height: 77px;
+  padding: 12px;
+  border: 1px solid #293f5d;
+  border-radius: 13px;
+  background: linear-gradient(145deg, #182a45, #101b30);
+  color: white;
+  text-align: left;
+  transition: .2s;
+}
+
+.el b {
+  font-size: 16px;
+}
+
+.el small {
+  display: block;
+  margin-top: 6px;
+  color: #91a7c5;
+  font-size: 11px;
+}
+
+.el.sel {
+  border: 1px solid var(--c);
+  box-shadow: 0 0 0 1px var(--c), 0 0 20px color-mix(in srgb, var(--c) 25%, transparent);
+  background: linear-gradient(145deg, #203a59, #14243d);
+}
+
+.el:disabled {
+  opacity: .35;
+}
+
+.el:last-child {
+  grid-column: span 2;
+}
+
+.el-count {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  color: #9eb4d0;
+  font-size: 12px;
+}
+
+.joinbtn {
+  width: 100%;
+  margin-top: 18px;
+  padding: 17px;
+  border: 0;
+  border-radius: 14px;
+  background: linear-gradient(100deg, #24d9a0, #42e5d0);
+  color: #06251f;
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  box-shadow: 0 5px 22px #27dba044;
+}
+
+.joinbtn:active {
+  transform: scale(.98);
+}
+
+/* TEAM PICKER */
+.teams { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.team-pick { border: 1px solid #345071; border-radius: 13px; padding: 12px 9px; color: #dceaff; background: #101d31; display: flex; flex-direction: column; gap: 5px; }
+.team-pick b { color: var(--team); font-size: 12px; }
+.team-pick small { color: #9eb4d0; font-size: 11px; }
+.team-pick.sel { border-color: var(--team); box-shadow: 0 0 0 2px color-mix(in srgb, var(--team) 25%, transparent), 0 0 18px color-mix(in srgb, var(--team) 18%, transparent); }
+
+/* GAME PAD */
+
+#pad {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 15px calc(12px + env(safe-area-inset-bottom));
+  min-height: 0;
+  gap: 12px;
+}
+
+/* PLAYER INFO */
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
+  border: 1px solid #263f5e;
+  border-radius: 16px;
+  background: linear-gradient(120deg, #14243d, #0e192c);
+  box-shadow: 0 5px 20px #0003;
+}
+
+.player {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.player-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 43px;
+  height: 43px;
+  flex-shrink: 0;
+  border: 1px solid var(--c);
+  border-radius: 13px;
+  background: #172c48;
+  font-size: 24px;
+  box-shadow: 0 0 16px color-mix(in srgb, var(--c) 30%, transparent);
+}
+
+.player-details {
+  min-width: 0;
+}
+
+.player-name {
+  font-size: 15px;
+  font-weight: 900;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player-element {
+  margin-top: 3px;
+  color: var(--c);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .6px;
+}
+
+.lives {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  font-size: 21px;
+  white-space: nowrap;
+}
+.life-heart { display:inline-block; color:#ff617b; line-height:1; transform-origin:center; }
+.life-heart.empty { color:#718096; opacity:.28; }
+.life-heart.gained { animation: heartGain .62s cubic-bezier(.2,1.8,.4,1) both; }
+.life-heart.lost { animation: heartLose .62s ease both; }
+@keyframes heartGain { 0%{transform:scale(.25) rotate(-25deg);opacity:.25} 65%{transform:scale(1.45) rotate(8deg)} 100%{transform:scale(1);opacity:1} }
+@keyframes heartLose { 0%{transform:scale(1);opacity:1} 35%{transform:scale(1.35);filter:brightness(1.8)} 100%{transform:scale(.2);opacity:.22} }
+
+/* GAME STATUS */
+
+.rule {
+  padding: 10px 12px;
+  border: 1px solid #273f5e;
+  border-radius: 12px;
+  background: #111e32;
+  color: #b9cce6;
+  font-size: 12px;
+  text-align: center;
+  line-height: 1.5;
+}
+
+.rule b {
+  color: var(--c);
+}
+
+/* CONTROL AREA */
+
+.controls {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  flex: 1;
+  padding: 0 5vw;
+  box-sizing: border-box;
+}
+
+/* ANALOG JOYSTICK */
+
+.joystick-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  min-width: 0;
+  gap: 12px;
+}
+
+.joystick-label {
+  color: #8299b9;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+.joystick {
+  position: relative;
+  width: min(44vw, 190px);
+  height: min(44vw, 190px);
+  max-width: 190px;
+  max-height: 190px;
+  min-width: 125px;
+  min-height: 125px;
+  border-radius: 50%;
+  border: 2px solid #29496d;
+  background:
+    radial-gradient(circle, #203956 0%, #13243b 55%, #0b1729 100%);
+  box-shadow:
+    inset 0 0 25px #0008,
+    0 0 0 7px #152b47,
+    0 0 0 9px #284767,
+    0 0 30px #278aff20;
+  touch-action: none;
+}
+
+.joystick::before,
+.joystick::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  background: #49648255;
+}
+
+.joystick::before {
+  width: 1px;
+  height: 65%;
+  left: 50%;
+  top: 17.5%;
+}
+
+.joystick::after {
+  height: 1px;
+  width: 65%;
+  top: 50%;
+  left: 17.5%;
+}
+
+.joystick-direction {
+  position: absolute;
+  color: #6d88a9;
+  font-size: 16px;
+  font-weight: 900;
+  pointer-events: none;
+}
+
+.joystick-direction.left {
+  left: 12%;
+  top: 45%;
+}
+
+.joystick-direction.right {
+  right: 12%;
+  top: 45%;
+}
+
+.joystick-direction.center {
+  left: 47%;
+  top: 12%;
+  font-size: 12px;
+}
+
+.joystick-thumb {
+  position: absolute;
+  width: 46%;
+  height: 46%;
+  left: 40%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  border: 2px solid #8ceeff;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 35% 30%, #68eaff, #2674d6 55%, #123c79);
+  box-shadow:
+    0 0 15px #43e5ff90,
+    inset 0 2px 8px #ffffff55,
+    0 5px 12px #0008;
+  pointer-events: none;
+  transition: box-shadow .12s;
+}
+
+.joystick.active .joystick-thumb {
+  box-shadow:
+    0 0 25px #43e5ff,
+    inset 0 2px 8px #ffffff77,
+    0 5px 12px #0008;
+}
+
+/* JUMP BUTTON */
+
+.jump-area {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.jump-label {
+  color: #8299b9;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+.jump {
+  width: min(42vw, 220px);
+  height: min(42vw, 220px);
+  min-width: 160px;
+  min-height: 160px;
+  max-width: 220px;
+  max-height: 220px;  
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 2px solid var(--c);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 35% 25%, #315e82, #142b48 65%, #0c192c);
+  color: white;
+  box-shadow:
+    0 0 0 7px #142b45,
+    0 0 0 9px #284767,
+    0 0 28px color-mix(in srgb, var(--c) 30%, transparent),
+    inset 0 0 25px #43e5ff18;
+  touch-action: none;
+  transition: .12s;
+}
+
+.jump .arrow {
+  font-size: 55px;
+  line-height: 1;
+  color: var(--c);
+  text-shadow: 0 0 15px var(--c);
+}
+
+.jump span:last-child {
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 1px;
+}
+
+.jump.on {
+  transform: scale(.93);
+  background: #214b68;
+  box-shadow:
+    0 0 0 5px #142b45,
+    0 0 35px var(--c);
+}
+
+/* BOTTOM BUTTONS */
+
+.top-actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.top-actions .action-btn {
+  flex: 1;
+  max-width: 240px;
+  min-height: 45px;
+  font-size: 12px;
+  border-radius: 12px;
+}
+
+
+.action-btn {
+  flex: 1;
+  min-height: 47px;
+  padding: 10px 8px;
+  border: 1px solid #344e70;
+  border-radius: 12px;
+  background: linear-gradient(140deg, #192d49, #101e33);
+  color: #dceaff;
+  font-size: 12px;
+  font-weight: 800;
+  box-shadow: 0 4px 12px #0003;
+}
+
+.action-btn:active {
+  transform: scale(.97);
+}
+
+.action-btn:disabled {
+  opacity: .35;
+}
+
+.action-btn.red {
+  border-color: #773b53;
+  background: linear-gradient(140deg, #49243a, #251a2d);
+  color: #ff9aaa;
+}
+
+/* ANIMATION */
+
+.flash {
+  animation: flash .6s;
+}
+
+@keyframes flash {
+  0% { background-color: #ff3b3b; }
+  100% { background-color: transparent; }
+}
+
+/* LANDSCAPE PHONE */
+
+@media (orientation: landscape) and (max-height: 550px) {
+  #status {
+    margin-top: 5px;
+    min-height: 30px;
+    padding: 5px 10px;
+    font-size: 11px;
+  }
+
+  #pad {
+    padding: 6px 18px calc(7px + env(safe-area-inset-bottom));
+    gap: 6px;
+  }
+
+  .topbar {
+    padding: 6px 12px;
+  }
+
+  .player-icon {
+    width: 34px;
+    height: 34px;
+    font-size: 19px;
+  }
+
+  .player-name {
+    font-size: 12px;
+  }
+
+  .player-element {
+    font-size: 10px;
+  }
+
+  .lives {
+    font-size: 17px;
+  }
+
+  .rule {
+    display: none;
+  }
+
+  .controls {
+    min-height: 0;
+  }
+
+  .joystick {
+    width: min(48vh, 250px);
+    height: min(48vh, 250px);
+    min-width: 180px;
+    min-height: 180px;
+  }
+
+  .jump {
+    width: min(48vh, 250px);
+    height: min(48vh, 250px);
+    min-width: 180px;
+    min-height: 180px;
+  }
+
+  .jump .arrow {
+    font-size: 30px;
+  }
+
+  .bottom-controls {
+    gap: 8px;
+  }
+
+  .action-btn {
+    min-height: 35px;
+    padding: 6px;
+    font-size: 10px;
+  }
+
+  .joystick-label,
+  .jump-label {
+    display: none;
+  }
+}
+
+@media (max-width: 360px) {
+  #pad {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
+  .joystick {
+    min-width: 112px;
+    min-height: 112px;
+  }
+
+  .jump {
+    min-width: 100px;
+    min-height: 100px;
+  }
+
+  .action-btn {
+    font-size: 10px;
+  }
+}
+
+@media (orientation: landscape) {
+  #pad {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 8px 25px;
+  }
+
+  .topbar {
+    padding: 7px 14px;
+  }
+
+  .top-actions {
+    max-width: 520px;
+    margin: 0 auto;
+  }
+
+  .controls {
+    flex: 1;
+    min-height: 0;
+    justify-content: space-around;
+  }
+
+  .joystick {
+    width: min(48vh, 250px);
+    height: min(48vh, 250px);
+  }
+
+  .jump {
+    width: min(44vh, 220px);
+    height: min(44vh, 220px);
+  }
+
+  .bottom-controls {
+    display: none;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<p id="status">Серверге туташууда...</p>
+
+<!-- JOIN SCREEN -->
+
+<div id="join">
+
+  <div class="logo">
+    <div class="logo-icon">🧭</div>
+    <h1>CLASSMAZE</h1>
+    <p>ELEMENTAL ADVENTURE</p>
+  </div>
+
+  <div class="section-title">👤 ОЮНЧУНУН АТЫ</div>
+  <input id="name" maxlength="16" autocomplete="off" placeholder="Атыңды жаз...">
+
+  <div class="section-title">🏁 КОМАНДА ТАНДА</div>
+  <div id="teams" class="teams"></div>
+
+  <div class="section-title">⚡ СТИХИЯҢДЫ ТАНДА</div>
+  <div id="els" class="els"></div>
+
+  <button id="joinBtn" class="joinbtn">
+    🎮 ОЮНГА КОШУЛУУ
+  </button>
+
+</div>
+
+<!-- CONTROLLER SCREEN -->
+
+<div id="pad" class="hidden">
+
+  <div class="topbar">
+
+    <div class="player">
+      <div id="meIcon" class="player-icon"></div>
+
+      <div class="player-details">
+        <div id="meName" class="player-name"></div>
+        <div id="meElement" class="player-element"></div>
+      </div>
+    </div>
+
+    <div id="hearts" class="lives">♥♥♥</div>
+
+  </div>
+
+  <div id="rule" class="rule"></div>
+
+  <div class="top-actions">
+    <button id="respawnBtn" class="action-btn">
+      🛟 CHECKPOINT
+    </button>
+
+    <button id="leaveBtn" class="action-btn red">
+      ↩ СТИХИЯНЫ АЛМАШТЫРУУ
+    </button>
+  </div>
+
+  <div class="controls">
+
+    <!-- ANALOG JOYSTICK -->
+
+    <div class="joystick-area">
+
+      <div class="joystick-label">MOVEMENT</div>
+
+      <div id="joystick" class="joystick">
+
+        <span class="joystick-direction left">◀</span>
+        <span class="joystick-direction right">▶</span>
+        <span class="joystick-direction center">▲</span>
+
+        <div id="joystickThumb" class="joystick-thumb"></div>
+
+      </div>
+
+    </div>
+
+    <!-- JUMP BUTTON -->
+
+    <div class="jump-area">
+
+      <div class="jump-label">ACTION</div>
+
+      <button id="jumpBtn" class="jump">
+        <span class="arrow">⬆</span>
+        <span>JUMP</span>
+      </button>
+
+    </div>
+
+  </div>
+
+
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+
+<script>
+(() => {
+  'use strict';
+
+  const EL = [
+    { icon: '🔥', name: 'От', pool: 'Лава', color: '#ff6a2b' },
+    { icon: '💧', name: 'Суу', pool: 'Суу', color: '#2f9bff' },
+    { icon: '🌪️', name: 'Аба', pool: 'Куюн', color: '#9fe8ff' },
+    { icon: '🪨', name: 'Жер', pool: 'Баткак', color: '#b9853f' },
+    { icon: '⚡', name: 'Чагылган', pool: 'Электр талаасы', color: '#ffd43b' }
+  ];
+
+  const $ = id => document.getElementById(id);
+  const TEAM_NAMES = ['КӨК КОМАНДА', 'КЫЗЫЛ КОМАНДА'];
+  const TEAM_COLORS = ['#4da3ff', '#ff626c'];
+
+  const statusEl = $('status');
+
+  const setStatus = t => {
+    statusEl.textContent = t;
+  };
+
+  // SESSION ID
+
+  let sid = null;
+
+  try {
+    sid = sessionStorage.getItem('cm_sid');
+  } catch (_) {}
+
+  if (!sid || !/^[a-z0-9]{8,40}$/i.test(sid)) {
+
+    const r = (window.crypto && crypto.getRandomValues)
+      ? Array.from(crypto.getRandomValues(new Uint8Array(12)))
+      : Array.from({ length: 12 }, () => Math.random() * 256 | 0);
+
+    sid = r.map(b => b.toString(16).padStart(2, '0')).join('');
+
+    try {
+      sessionStorage.setItem('cm_sid', sid);
+    } catch (_) {}
+  }
+
+  try {
+    $('name').value = localStorage.getItem('cm_name') || '';
+  } catch (_) {}
+
+  // SOCKET.IO
+
+  const socket = io({
+    transports: ['websocket', 'polling'],
+    reconnection: true,
+    reconnectionDelay: 500
+  });
+
+  let joined = false;
+  let me = null;
+  let chosen = -1;
+  let chosenTeam = 0;
+  let lobby = null;
+  let mask = 0;
+  let displayedLives = null;
+  function renderLives(value, animate = true) {
+    const lives = Math.max(0, Math.min(7, Math.floor(Number(value) || 0)));
+    const box = $('hearts');
+    if (box.children.length !== 7) {
+      box.innerHTML = Array.from({ length: 7 }, () => '<span class="life-heart">♥</span>').join('');
+      displayedLives = null;
+    }
+    const hearts = [...box.children];
+    hearts.forEach((heart, index) => {
+      const active = index < lives;
+      if (displayedLives === null) {
+        heart.className = `life-heart ${active ? 'active' : 'empty'}`;
+      } else {
+        const wasActive = index < displayedLives;
+        if (animate && active !== wasActive) {
+          heart.className = `life-heart ${active ? 'active' : 'empty'} ${active ? 'gained' : 'lost'}`;
+          heart.addEventListener('animationend', () => heart.classList.remove('gained', 'lost'), { once: true });
+        }
+      }
+    });
+    displayedLives = lives;
+    box.setAttribute('aria-label', `Командалык жашоо: ${lives} / 7`);
+  }
+
+
+  // TEAM + ELEMENT SELECTION
+
+  function renderTeams() {
+    $('teams').innerHTML = TEAM_NAMES.map((name, i) => {
+      const n = lobby ? lobby.totals[i] : 0;
+      const max = lobby ? lobby.maxTeam : 10;
+      return `<button class="team-pick ${i === chosenTeam ? 'sel' : ''}" data-team="${i}" style="--team:${TEAM_COLORS[i]}">
+        <b>${i === 0 ? '🔵' : '🔴'} ${name}</b><small>${n}/${max} оюнчу</small>
+      </button>`;
+    }).join('');
+  }
+
+  $('teams').addEventListener('click', ev => {
+    const b = ev.target.closest('.team-pick');
+    if (!b) return;
+    chosenTeam = Number(b.dataset.team);
+    renderTeams(); renderEls();
+  });
+
+  function renderEls() {
+
+    $('els').innerHTML = EL.map((e, i) => {
+
+      const n = lobby ? lobby.counts[chosenTeam][i] : 0;
+      const full = lobby && n >= lobby.maxPer;
+
+      return `
+        <button
+          class="el ${i === chosen ? 'sel' : ''}"
+          style="--c:${e.color}"
+          data-i="${i}"
+          ${full && i !== chosen ? 'disabled' : ''}
+        >
+
+          <span class="el-count">
+            ${n}/${lobby ? lobby.maxPer : 1}
+          </span>
+
+          <b>${e.icon} ${e.name}</b>
+
+          <small>${e.pool} бассейни</small>
+
+        </button>
+      `;
+
+    }).join('');
+  }
+
+  $('els').addEventListener('click', ev => {
+
+    const b = ev.target.closest('.el');
+
+    if (!b || b.disabled) return;
+
+    chosen = Number(b.dataset.i);
+
+    renderEls();
+
+  });
+
+  renderTeams();
+  renderEls();
+
+  // JOIN
+
+  $('joinBtn').onclick = () => {
+
+    const name = $('name').value.trim();
+
+    if (!name) {
+      return setStatus('Адегенде атыңды жаз!');
+    }
+
+    if (chosen < 0) {
+      return setStatus('Стихияңды танда!');
+    }
+
+    if (!socket.connected) {
+      return setStatus('Сервер менен байланыш жок.');
+    }
+
+    try {
+      localStorage.setItem('cm_name', name);
+    } catch (_) {}
+
+    socket.emit('join', {
+      name,
+      element: chosen,
+      team: chosenTeam,
+      sid
+    });
+
+  };
+
+  // CONNECTION
+
+  socket.on('connect', () => {
+
+    socket.emit('hello', sid);
+
+    if (!joined) {
+      setStatus('Атыңды жаз, команданы жана стихияңды танда.');
+    }
+
+  });
+
+  socket.on('disconnect', () => {
+
+    release();
+
+    setStatus('Байланыш үзүлдү... кайра туташууда');
+
+  });
+
+  socket.on('connect_error', () => {
+
+    setStatus('Серверге туташкан жок. Wi-Fi ды текшер.');
+
+  });
+
+  socket.on('lobby', l => {
+
+    lobby = l;
+
+    if (!joined) { renderTeams(); renderEls(); }
+
+  });
+
+  socket.on('join-error', m => setStatus(m));
+
+  socket.on('msg', m => setStatus(m));
+
+  socket.on('joined', async p => {
+    joined = true;
+
+    try {
+      if (document.documentElement.requestFullscreen) {
+        await document.documentElement.requestFullscreen();
+      }
+
+      if (screen.orientation &&
+          screen.orientation.lock) {
+        await screen.orientation.lock('landscape');
+      }
+    } catch (e) {
+      console.log('Landscape lock жеткиликтүү эмес:', e);
+    }
+
+    showPad(p);
+  });
+
+  socket.on('left', async () => {
+
+    joined = false;
+    me = null;
+
+    release();
+
+    $('pad').classList.add('hidden');
+    $('join').classList.remove('hidden');
+
+    renderTeams(); renderEls();
+
+    setStatus('Командаңды жана стихияңды кайра танда.');
+
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      }
+
+      if (screen.orientation &&
+          screen.orientation.unlock) {
+        screen.orientation.unlock();
+      }
+    } catch (e) {}
+
+  });
+
+  socket.on('me', p => {
+
+    if (joined) showPad(p);
+
+  });
+
+  socket.on('team-lives', d => {
+    if (!me || Number(d.team) !== Number(me.team)) return;
+    me.lives = me.teamLives = Number(d.teamLives ?? d.lives) || 0;
+    me.maxLives = Number(d.maxLives) || 7;
+    renderLives(me.teamLives, true);
+  });
+
+  socket.on('died', d => {
+
+    if (me) { me.lives = me.teamLives = Number(d.teamLives ?? d.lives) || 0; renderLives(me.teamLives, true); }
+    document.body.classList.remove('flash');
+
+    void document.body.offsetWidth;
+
+    document.body.classList.add('flash');
+
+    if (navigator.vibrate) {
+      navigator.vibrate([120, 60, 120]);
+    }
+
+    setStatus(`💥 ${d.reason}! Командада калган жалпы жашоо: ${d.teamLives ?? d.lives}`);
+
+  });
+
+  // GAME PHASES
+
+  const PHASE = {
+
+    lobby: 'Командадасың. Мугалим оюнду баштаганда кыймылдайсың.',
+
+    paused: '⏸ Оюн токтотулду.',
+
+    won: '🏆 Жеңиш! Команда порталга жетти!',
+
+    lost: '💔 Раунд утулду. Мугалим кайра баштайт.'
+
+  };
+
+  function showPad(p) {
+
+    const firstShow = !me;
+
+    me = p;
+
+    const e = EL[p.el];
+
+    $('join').classList.add('hidden');
+
+    $('pad').classList.remove('hidden');
+
+    $('meIcon').textContent = e.icon;
+
+    $('meName').textContent = p.name;
+
+    $('meElement').textContent = `${p.team === 0 ? '🔵 BLUE' : '🔴 RED'} · ${e.name.toUpperCase()} ELEMENT`;
+
+    renderLives(p.teamLives ?? p.lives, !firstShow);
+
+
+    $('rule').innerHTML =
+      `Сен <b>${p.team === 0 ? 'КӨК' : 'КЫЗЫЛ'} командадасың</b>. <b>${e.icon} ${e.pool}</b> бассейнинен гана өт; командаңдын 5 негизги жашоосун сакта; эки кошумча жүрөк менен жалпы 7ге чейин жеткир. Газ 5 секунд кооптуу, 3 секунд коопсуз!`; 
+
+    document.documentElement.style.setProperty('--c', e.color);
+
+    $('leaveBtn').classList.toggle(
+      'hidden',
+      p.phase === 'playing' || p.phase === 'paused'
+    );
+
+    $('respawnBtn').disabled =
+      p.phase !== 'playing' || p.st !== 'alive';
+
+    if (p.phase === 'won' || p.phase === 'lost') {
+
+      setStatus(PHASE[p.phase]);
+
+    } else if (p.st === 'escaped') {
+
+      setStatus('🌀 Порталдасың! Командаңды күт.');
+
+    } else if (p.st === 'out') {
+
+      setStatus('💔 Жашооң түгөндү.');
+
+    } else if (PHASE[p.phase] && (firstShow || p.phase !== 'playing')) {
+
+      setStatus(PHASE[p.phase]);
+
+    } else if (p.phase === 'playing' && firstShow) {
+
+      setStatus('Алга! Бири-бириңерге жардам бергиле.');
+
+    }
+
+    if (p.phase !== 'playing') {
+      release();
+    }
+
+    keepAwake();
+
+  }
+
+  // ==================================
+  // INPUT SYSTEM — SAME SERVER MASK
+  // ==================================
+
+  // 1 = LEFT
+  // 2 = RIGHT
+  // 4 = JUMP
+
+  function send() {
+
+    if (joined && socket.connected) {
+      socket.emit('i', mask);
+    }
+
+  }
+
+  function setBit(bit, on) {
+
+    const before = mask;
+
+    mask = on
+      ? (mask | bit)
+      : (mask & ~bit);
+
+    if (mask !== before) {
+      send();
+    }
+
+  }
+
+  function release() {
+
+    mask = 0;
+
+    $('jumpBtn').classList.remove('on');
+
+    if (joystickPointer !== null) {
+      joystickPointer = null;
+    }
+
+    resetJoystickVisual();
+
+    send();
+
+  }
+
+  // ==================================
+  // ANALOG JOYSTICK
+  // ==================================
+
+  const joystick = $('joystick');
+  const thumb = $('joystickThumb');
+
+  let joystickPointer = null;
+
+  let joyX = 0;
+  let joyDirection = 0;
+
+  const DEAD_ZONE = 0.25;
+
+  const MAX_TRAVEL = 30;
+
+  function resetJoystickVisual() {
+
+    joyX = 0;
+    joyDirection = 0;
+
+    thumb.style.left = '50%';
+    thumb.style.top = '50%';
+
+    joystick.classList.remove('active');
+
+    setBit(1, false);
+    setBit(2, false);
+
+  }
+
+  function updateJoystick(e) {
+
+    if (joystickPointer !== e.pointerId) return;
+
+    const rect = joystick.getBoundingClientRect();
+
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top + rect.height / 2;
+
+    let dx = e.clientX - centerX;
+    let dy = e.clientY - centerY;
+
+    const radius = rect.width * 0.32;
+
+    // Thumb movement is limited to the joystick circle.
+
+    const distance = Math.sqrt(dx * dx + dy * dy);
+
+    if (distance > radius) {
+
+      const scale = radius / distance;
+
+      dx *= scale;
+      dy *= scale;
+
+    }
+
+    const visualX = dx / radius;
+    const visualY = dy / radius;
+
+    thumb.style.left = `${50 + visualX * 32}%`;
+    thumb.style.top = `${50 + visualY * 32}%`;
+
+    joyX = visualX;
+
+    // Horizontal direction with dead zone.
+
+    let direction = 0;
+
+    if (joyX < -DEAD_ZONE) {
+      direction = -1;
+    }
+
+    if (joyX > DEAD_ZONE) {
+      direction = 1;
+    }
+
+    if (direction !== joyDirection) {
+
+      joyDirection = direction;
+
+      setBit(1, direction === -1);
+      setBit(2, direction === 1);
+
+    }
+
+  }
+
+  joystick.addEventListener('pointerdown', e => {
+
+    if (!joined) return;
+
+    e.preventDefault();
+
+    if (joystickPointer !== null) return;
+
+    joystickPointer = e.pointerId;
+
+    try {
+      joystick.setPointerCapture(e.pointerId);
+    } catch (_) {}
+
+    joystick.classList.add('active');
+
+    updateJoystick(e);
+
+  });
+
+  joystick.addEventListener('pointermove', e => {
+
+    if (joystickPointer !== e.pointerId) return;
+
+    e.preventDefault();
+
+    updateJoystick(e);
+
+  });
+
+  function endJoystick(e) {
+
+    if (joystickPointer !== e.pointerId) return;
+
+    joystickPointer = null;
+
+    resetJoystickVisual();
+
+  }
+
+  joystick.addEventListener('pointerup', endJoystick);
+
+  joystick.addEventListener('pointercancel', endJoystick);
+
+  joystick.addEventListener('lostpointercapture', endJoystick);
+
+  // ==================================
+  // JUMP BUTTON
+  // ==================================
+
+  const jumpBtn = $('jumpBtn');
+
+  let jumpPointer = null;
+
+  jumpBtn.addEventListener('pointerdown', e => {
+
+    if (!joined) return;
+
+    e.preventDefault();
+
+    if (jumpPointer !== null) return;
+
+    jumpPointer = e.pointerId;
+
+    try {
+      jumpBtn.setPointerCapture(e.pointerId);
+    } catch (_) {}
+
+    jumpBtn.classList.add('on');
+
+    setBit(4, true);
+
+  });
+
+  function endJump(e) {
+
+    if (jumpPointer !== e.pointerId) return;
+
+    jumpPointer = null;
+
+    jumpBtn.classList.remove('on');
+
+    setBit(4, false);
+
+  }
+
+  jumpBtn.addEventListener('pointerup', endJump);
+
+  jumpBtn.addEventListener('pointercancel', endJump);
+
+  jumpBtn.addEventListener('lostpointercapture', endJump);
+
+  // ==================================
+  // KEYBOARD SUPPORT FOR TESTING
+  // ==================================
+
+  const KEYS = {
+
+    ArrowLeft: 1,
+    KeyA: 1,
+
+    ArrowRight: 2,
+    KeyD: 2,
+
+    ArrowUp: 4,
+    KeyW: 4,
+    Space: 4
+
+  };
+
+  const pressedKeys = new Set();
+
+  addEventListener('keydown', e => {
+
+    const bit = KEYS[e.code];
+
+    if (!bit || !joined || document.activeElement === $('name')) {
+      return;
+    }
+
+    e.preventDefault();
+
+    pressedKeys.add(e.code);
+
+    setBit(bit, true);
+
+  });
+
+  addEventListener('keyup', e => {
+
+    const bit = KEYS[e.code];
+
+    if (!bit) return;
+
+    pressedKeys.delete(e.code);
+
+    const stillPressed = Array.from(pressedKeys)
+      .some(code => KEYS[code] === bit);
+
+    if (!stillPressed) {
+      setBit(bit, false);
+    }
+
+  });
+
+  // ==================================
+  // SAFETY AND CONNECTION
+  // ==================================
+
+  // Server timeout protection: repeat input every 150ms.
+
+  setInterval(() => {
+
+    if (mask) send();
+
+  }, 150);
+
+  document.addEventListener('visibilitychange', () => {
+
+    if (document.hidden) {
+
+      pressedKeys.clear();
+
+      release();
+
+    }
+
+  });
+
+  addEventListener('blur', () => {
+
+    pressedKeys.clear();
+
+    release();
+
+  });
+
+  // BUTTONS
+
+  $('respawnBtn').onclick = () => {
+
+    release();
+
+    socket.emit('respawn');
+
+  };
+
+  $('leaveBtn').onclick = () => {
+
+    socket.emit('leave');
+
+  };
+
+  // SCREEN WAKE LOCK
+
+  let lock = null;
+
+  async function keepAwake() {
+
+    try {
+
+      if (!lock && 'wakeLock' in navigator) {
+
+        lock = await navigator.wakeLock.request('screen');
+
+        lock.addEventListener('release', () => {
+
+          lock = null;
+
+        });
+
+      }
+
+    } catch (_) {}
+
+  }
+
+  document.addEventListener('visibilitychange', () => {
+
+    if (!document.hidden && joined) {
+      keepAwake();
+    }
+
+  });
+
+})();
+</script>
+
+</body>
+</html>
