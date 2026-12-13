@@ -118,4 +118,38 @@ const settle = b => { for (let i = 0; i < 30; i++) step(world, b, NO); };
   assert.equal(lv.teamCount, 2); assert.equal(lv.spawnsByTeam[1].length, 2); assert(lv.portals[1]);
   assert.equal(two.zones[0].theme, 'ghost_chamber');
 }
-console.log('✓ кошумчалар: 5 жөндөм, руналардын кокус тартиби, сыйлыктар/тыйындар/калпактар, рейтинг файлы, деңгээл редактору');
+// 👑 Баш каармандын формалары
+{
+  const god = require('../lib/god');
+  const g = mk(1, 10, 13); g.god = true; g.sid = 'god'; g.form = 0; settle(g.body);
+  assert.equal(god.hitRect(g), null, 'адам формасы зыянсыз');
+  assert(god.setForm(g, 2, 0).ok); assert.equal(g.form, 2);
+  const r = god.hitRect(g); assert(r && r.w === 22 && r.y + r.h === g.body.y + C.PH, 'скелеттин зыян аймагы бутунан');
+  g.formLockUntil = 5000; assert.equal(god.setForm(g, 3, 1000).ok, false, 'жеңилгенден кийин форма алууга болбойт'); assert(god.setForm(g, 0, 1000).ok, 'адам болууга болот');
+  // сөөк ыргытуу → дубалга тийип жоголот же оюнчуга тиет
+  god.setForm(g, 2, 6000); const shots = []; g.body.facing = 1;
+  assert(god.useSkill(g, { now: 7000, shots, mates: [] }).ok); assert.equal(shots.length, 1);
+  assert.equal(god.useSkill(g, { now: 7100, shots, mates: [] }).ok, false, 'күтүү убактысы');
+  const victim = mk(0, 12, 13); settle(victim.body);
+  let hit = []; for (let i = 0; i < 90 && !hit.length; i++) hit = god.updateShots(shots, world, [g, victim], 7000 + i * 16);
+  assert(hit.length && hit[0].player === victim, 'сөөк оюнчуга тийди');
+  // тор атуу
+  god.setForm(g, 3, 8000); const webs = []; assert(god.useSkill(g, { now: 9000, shots: webs, mates: [] }).ok); assert.equal(webs[0].kind, 'web');
+  // жарганат дубалдан өтпөйт, арбак өтөт
+  const bat = mk(1, 30, 13); bat.god = true; bat.form = 0; god.setForm(bat, 1, 0);
+  for (let i = 0; i < 90; i++) god.move(bat, { left: false, right: true, up: false, down: false, jump: false }, world, [], [], 100, level.bounds[0], level.rows);
+  assert(bat.body.x + C.PW <= 32 * T, 'жарганат дубалга урунат');
+  const gh = mk(1, 30, 13); gh.god = true; gh.form = 0; god.setForm(gh, 4, 0);
+  for (let i = 0; i < 90; i++) god.move(gh, { left: false, right: true, up: false, down: false, jump: false }, world, [], [], 100, level.bounds[0], level.rows);
+  assert(gh.body.x > 32 * T, 'арбак дубалдан өтөт');
+  // токтотулган форма кыймылдабайт
+  const st = mk(1, 5, 13); st.god = true; god.setForm(st, 2, 0); settle(st.body); st.formStunUntil = 10000; const x0 = st.body.x;
+  for (let i = 0; i < 30; i++) god.move(st, { left: false, right: true, up: false, down: false, jump: false }, world, [], [], 500, level.bounds[0], level.rows);
+  assert.equal(st.body.x, x0, 'токтотулган баш каарман кыймылдабайт');
+  // сакчынын жер титирөөсү жакындагыларга гана
+  const gd = mk(1, 8, 13); gd.god = true; god.setForm(gd, 5, 0);
+  const near = mk(0, 9, 13), far = mk(0, 25, 13);
+  const sr = god.useSkill(gd, { now: 1000, shots: [], mates: [gd, near, far] });
+  assert(sr.ok && sr.hit.includes(near) && !sr.hit.includes(far));
+}
+console.log('✓ кошумчалар: 5 жөндөм, руналардын кокус тартиби, сыйлыктар/тыйындар/калпактар, рейтинг файлы, деңгээл редактору, баш каармандын 5 душман формасы');

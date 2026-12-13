@@ -14,6 +14,7 @@ const { createEntities } = require('./lib/entities');
 const { DIFFICULTY, TIME_LIMITS, HINT_PENALTY_MS, HATS, hatFor, nextHat, newStats, roundCoins, computeAwards } = require('./lib/modes');
 const { abilityInfo, useAbility, beforeStep: abilityBeforeStep } = require('./lib/abilities');
 const { store: makeStore } = require('./lib/results');
+const godLib = require('./lib/god');
 const { hitsSolid } = require('./lib/physics');
 const { evaluateTeamStart, isGasActive, firstTouchedCheckpoint } = require('./lib/race-rules');
 const { loseLife, gainLife } = require('./lib/lives');
@@ -266,6 +267,7 @@ function placeAt(p, cell) {
 function resetPlayer(p) {
   p.status = 'alive'; p.cp = spawnCell(p); p.cpId = -1; p.hp = maxHp(); p.safeUntil = 0;
   p.stats = newStats(); p.abilityReadyAt = 0; p.dashUntil = 0; p.fly = false; p.lastSafe = null; p.reviveProg = 0; p.secret = null;
+  p.form = 0; p.formLockUntil = 0; p.formStunUntil = 0; p.invisUntil = 0; p.diveUntil = 0; p.rootUntil = 0; p.ghostScared = false;
   p.frozenUntil = 0; p.deaths = 0; p.input = NO_INPUT; p.dirty = true; placeAt(p, p.cp);
 }
 function resetRound(forStart = false) {
@@ -274,7 +276,7 @@ function resetRound(forStart = false) {
     s.gateOpen.fill(false); s.absent.fill(false); s.doorOpen.fill(false); s.latched.fill(false);
     s.platesDown.forEach(a => a.fill(false)); s.leverOn.fill(false); s.gems.clear(); s.hearts.clear();
     s.lives = START_LIVES; s.deaths = 0; s.lost = false; s.lostBy = null; s.finishMs = null; s.hints = 0;
-    conjuredByTeam[t].length = 0;
+    conjuredByTeam[t].length = 0; godShotsByTeam[t].length = 0;
     s.startedAt = 0; s.pausedAt = 0; s.pausedTotal = 0; s.elapsedMs = 0;
     s.cannonsDisabled.fill(false); s.cannonDisabled = false; s.projectiles.length = 0; s.cannonButtonsDown.fill(false);
     s.cannonNextFireAt = level.cannonsByTeam[t].map((_, i) => Date.now() + 950 + i * 540);
@@ -573,7 +575,7 @@ function updateDoors(team) {
   level.doorsByTeam[team].forEach((d, di) => {
     let pressed = 0;
     d.plates.forEach((pl, pi) => {
-      const on = teamPlayers(team).filter(p => (p.status === 'alive' || p.status === 'frozen') && bodyHits(p.body, pl.rect));
+      const on = teamPlayers(team).filter(p => (p.status === 'alive' || p.status === 'frozen') && !(p.god && p.form) && bodyHits(p.body, pl.rect));
       const down = on.length > 0;
       for (const q of on) if (q.stats) q.stats.plateMs += C.DT * 1000;
       if (down !== s.platesDown[di][pi]) { s.platesDown[di][pi] = down; markWorld(); }
@@ -641,11 +643,12 @@ function advanceProjectiles(team, now) {
   s.projectiles = keep;
 }
 function teammatePlatforms(p) {
-  return teamPlayers(p.team).filter(q => q !== p && q.status === 'alive' && !q.fly).map(q => ({ x: q.body.x, y: q.body.y }));
+  return teamPlayers(p.team).filter(q => q !== p && q.status === 'alive' && !q.fly && !q.form).map(q => ({ x: q.body.x, y: q.body.y }));
 }
 // Кыймылдуу объекттерди жаңыртат жана аянтчадагы оюнчуларды кошо жылдырат.
 let platsByTeam = [[], []], laddersByTeam = [[], []];
 const conjuredByTeam = [[], []];   // 🪨 Жер курган убактылуу аянтчалар
+const godShotsByTeam = [[], []];   // 👑 душман формасындагы баш каармандын сөөгү/тору
 const abilitiesOn = () => !!levelSrc.abilities;
 function updateEntities() {
   for (let t = 0; t < 2; t++) {
@@ -660,6 +663,52 @@ function updateEntities() {
         if (p.status !== 'alive' && p.status !== 'frozen') continue;
         const b = p.body;
         if (b.vy >= 0 && b.x + C.PW > pl.x + 1 && b.x < pl.x + pl.w - 1 && Math.abs(b.y + C.PH - (pl.y - pl.dy)) <= 2) carry(worlds[t], b, pl.dx, pl.dy);
+      }
+    }
+  }
+}
+// Жаракат: −1 ❤, артка ыргытуу жана кыска коргоо. Өлсө true кайтарат.
+function hurtPlayer(p, name, now, dir) {
+  if (p.god || p.status !== 'alive' || now < (p.safeUntil || 0)) return false;
+  const b = p.body;
+  p.hp = (p.hp ?? maxHp()) - 1; if (p.stats) p.stats.hurts++;
+  toPlayer(p, 'hurt', { hp: p.hp, maxHp: maxHp() });
+  if (p.hp <= 0) { die(p, { kind: 'entity', name }, now); return true; }
+  b.vx = (dir || -(b.facing || 1)) * 260; b.vy = -320; b.onGround = false; b.climb = false;
+  p.safeUntil = now + HURT_SAFE_MS; p.dirty = true;
+  toPlayer(p, 'msg', `🩸 ${name} тийдиң! Ден соолук: ${'❤'.repeat(Math.max(0, p.hp))}${'♡'.repeat(Math.max(0, maxHp() - p.hp))}`);
+  io.to('screen').emit('fx', [{ team: p.team, kind: 'hurt', x: b.x + C.PW / 2, y: b.y + C.PH / 2 }]);
+  return false;
+}
+// 👑 Душман формасындагы баш каарман: тийүү, тебелөө, сөөк/тор, арбактын коркуусу
+function godInteractions(now) {
+  for (let t = 0; t < 2; t++) {
+    const mates = teamPlayers(t), gods = mates.filter(p => p.god && p.status === 'alive');
+    const hits = godLib.updateShots(godShotsByTeam[t], worlds[t], mates, now);
+    for (const h of hits) {
+      const q = h.player;
+      if (h.shot.kind === 'web') {
+        if (now >= (q.safeUntil || 0)) { q.rootUntil = now + 1800; q.dirty = true; toPlayer(q, 'msg', '🕸️ Торго илиндиң! 2 секунд кыймылдай албайсың.'); io.to('screen').emit('fx', [{ team: t, kind: 'god-webhit', x: q.body.x + C.PW / 2, y: q.body.y + C.PH / 2 }]); }
+      } else if (hurtPlayer(q, 'учкан сөөккө', now, Math.sign(h.shot.vx)) && game.phase !== 'playing') return;
+    }
+    for (const g of gods) {
+      if (!g.form) continue;
+      const f = godLib.FORMS[g.form], rect = godLib.hitRect(g);
+      const gc = g.body.x + C.PW / 2, gcy = g.body.y + C.PH / 2;
+      g.ghostScared = f.key === 'ghost' && mates.some(q => !q.god && q.status === 'alive' && (q.element === 0 || q.element === 4) && Math.hypot(q.body.x + C.PW / 2 - gc, q.body.y + C.PH / 2 - gcy) < 3.5 * C.TILE);
+      const harmless = now < (g.formStunUntil || 0) || g.ghostScared;
+      for (const q of mates) {
+        if (q.god || q.status !== 'alive' || !bodyHits(q.body, rect)) continue;
+        if (f.stomp && q.body.vy > 40 && q.body.y + C.PH - rect.y < 18) {
+          // Тебелөө: баш каарман жеңилип, 6 секунд адам болуп калат
+          q.body.vy = -430; q.body.onGround = false; if (q.stats) q.stats.stomps++;
+          godLib.setForm(g, 0, now); g.formLockUntil = now + godLib.LOCK_MS; g.dirty = true;
+          toPlayer(g, 'msg', `💥 ${q.name} сени тебелеп жеңди! ${godLib.LOCK_MS / 1000} секунд адам болуп турасың.`);
+          notice(`⚔️ ${TEAM_NAMES[t]}: ${q.name} ${f.icon} ${f.name.toLowerCase()} кейпиндеги баш каарманды жеңди!`);
+          io.to('screen').emit('fx', [{ team: t, kind: 'god-defeated', x: gc, y: gcy }]);
+          break;
+        }
+        if (!harmless && hurtPlayer(q, f.hurt, now, Math.sign(q.body.x + C.PW / 2 - gc) || 1) && game.phase !== 'playing') return;
       }
     }
   }
@@ -690,22 +739,44 @@ function tick(now) {
       continue;
     }
     if (p.status !== 'alive') continue;
-    const fresh = p.connected && now - p.lastInputAt < INPUT_TIMEOUT_MS;
+    const fresh = p.connected && now - p.lastInputAt < INPUT_TIMEOUT_MS && now >= (p.rootUntil || 0);   // 🕸️ торго илинген кыймылдабайт
     const b = p.body, s = teamState(p.team);
     const inp = fresh ? p.input : NO_INPUT;
+    if (p.god) {
+      // 👑 Баш каарман: форманын жөндөмү, кыймылы жана E
+      if (inp.ability && !p.abilityHeld) {
+        const r = godLib.useSkill(p, { now, shots: godShotsByTeam[p.team], mates: teamPlayers(p.team) });
+        if (r && r.ok) {
+          io.to('screen').emit('fx', [{ team: p.team, kind: r.kind === 'god-fly' ? 'ability-god-fly' : r.kind, x: b.x + C.PW / 2, y: b.y + C.PH / 2 }]);
+          if (r.msg) toPlayer(p, 'msg', r.msg);
+          if (r.hit) for (const q of r.hit) if (hurtPlayer(q, 'жер титирөөгө', now, Math.sign(q.body.x - b.x) || 1) && game.phase !== 'playing') return;
+        }
+        p.dirty = true;
+      }
+      p.abilityHeld = !!inp.ability;
+      godLib.move(p, inp, worlds[p.team], teammatePlatforms(p).concat(platsByTeam[p.team]), laddersByTeam[p.team], now, level.bounds[p.team], level.rows);
+      if (ents.count && inp.action && !p.actionHeld && !p.form) {
+        const res = ents.interact(p.team, p);
+        if (res) { if (res.private) toPlayer(p, 'msg', res.msg); else notice(`${TEAM_NAMES[p.team]}: ${res.msg}`); markWorld(); }
+      }
+      p.actionHeld = !!inp.action;
+    }
     // ✨ Жөндөм (баш каармандын учуусу ар бир картада, стихиялардыкы — abilities: true карталарда)
-    if (inp.ability && !p.abilityHeld && (p.god || abilitiesOn())) {
+    if (!p.god && inp.ability && !p.abilityHeld && abilitiesOn()) {
       const r = useAbility(p, { now, team: p.team, mates: teamPlayers(p.team), ents, conjured: conjuredByTeam[p.team], world: worlds[p.team], maxHp: maxHp() });
       if (r && r.ok) {
         io.to('screen').emit('fx', [{ team: p.team, kind: 'ability-' + r.kind, x: b.x + C.PW / 2, y: b.y + C.PH / 2, el: p.element }]);
         if (r.msg) toPlayer(p, 'msg', r.msg);
         if (r.kind === 'heal' && r.healed) for (const q of teamPlayers(p.team)) q.dirty = true;
+        if (r.kind === 'flare') for (const g of teamPlayers(p.team)) if (g.god && g.form && Math.hypot(g.body.x - b.x, g.body.y - b.y) < 4.5 * C.TILE) {
+          g.formStunUntil = now + godLib.STUN_MS; g.dirty = true; toPlayer(g, 'msg', `🔥 ${p.name} сени жалын менен токтотту! 3 секунд.`);
+        }
       } else if (r && r.msg) toPlayer(p, 'msg', r.msg);
       p.dirty = true;
     }
-    p.abilityHeld = !!inp.ability;
+    if (!p.god) p.abilityHeld = !!inp.ability;
     abilityBeforeStep(p, now);
-    if (p.god && p.fly) {
+    if (p.god) { /* жогоруда кыймылдады */ } else if (p.god && p.fly) {
       // 👑 Учуу: дубалдардан өтөт, тартылуу күчү жок
       const sp = 340 * C.DT, bd = level.bounds[p.team];
       b.x = Math.max(bd.x0 * C.TILE, Math.min((bd.x1 + 1) * C.TILE - C.PW, b.x + ((inp.right ? 1 : 0) - (inp.left ? 1 : 0)) * sp));
@@ -730,16 +801,7 @@ function tick(now) {
     if (ents.count && !p.god && now >= (p.safeUntil || 0)) {
       const r = ents.hit(p.team, p);
       if (r && r.stomp && r.defeated && p.stats) p.stats.stomps++;
-      if (r && r.cause) {
-        p.hp = (p.hp ?? maxHp()) - 1; if (p.stats) p.stats.hurts++;
-        toPlayer(p, 'hurt', { hp: p.hp, maxHp: maxHp() });
-        if (p.hp <= 0) { die(p, r.cause, now); if (game.phase !== 'playing') return; continue; }
-        // Жарааттуу: артка ыргытылат, кыска убакыт коргоо алат
-        b.vx = -(b.facing || 1) * 260; b.vy = -320; b.onGround = false; b.climb = false;
-        p.safeUntil = now + HURT_SAFE_MS; p.dirty = true;
-        toPlayer(p, 'msg', `🩸 ${r.cause.name} тийдиң! Ден соолук: ${'❤'.repeat(Math.max(0, p.hp))}${'♡'.repeat(Math.max(0, maxHp() - p.hp))}`);
-        io.to('screen').emit('fx', [{ team: p.team, kind: 'hurt', x: b.x + C.PW / 2, y: b.y + C.PH / 2 }]);
-      }
+      if (r && r.cause) { if (hurtPlayer(p, r.cause.name, now)) { if (game.phase !== 'playing') return; continue; } }
     }
 
     // Ар бир раундда газ 5 секунд активдүү, 3 секунд коопсуз; паузада цикл токтойт.
@@ -751,6 +813,7 @@ function tick(now) {
     if (!p.god && b.onGround && !b.climb && hitsSolid(worlds[p.team], b.x, b.y + 1) &&
       !level.gasCloudsByTeam[p.team].some(cl => bodyHits(b, cl.rect))) p.lastSafe = { x: b.x, y: b.y };
 
+    if (p.god && p.form) continue;   // душман кейпинде которгуч, кристалл, портал иштебейт
     for (let i = 0; i < level.leversByTeam[p.team].length; i++) {
       const l = level.leversByTeam[p.team][i];
       if (!s.leverOn[i] && bodyHits(b, l.rect)) {
@@ -783,6 +846,7 @@ function tick(now) {
       markWorld(); checkWin(); if (game.phase !== 'playing') return;
     }
   }
+  godInteractions(now); if (game.phase !== 'playing') return;
   advanceProjectiles(0, now); advanceProjectiles(1, now);
 }
 
@@ -835,7 +899,7 @@ function lobbyPayload() {
   return { counts, totals, maxPer: MAX_PER_ELEMENT, phase: game.phase, total: players.size, maxPlayers: MAX_PLAYERS, maxTeam: ELEMENTS.length * MAX_PER_ELEMENT, teamNames: TEAM_NAMES };
 }
 function mePayload(p) { const lives = teamState(p.team).lives; return { n: p.number, name: p.name, el: p.element, team: p.team, lives, teamLives: lives, maxLives: MAX_LIVES, st: p.status, phase: game.phase, cp: p.cpId, hp: p.hp ?? maxHp(), maxHp: maxHp(),
-  god: !!p.god, abl: (p.god || abilitiesOn()) ? abilityInfo(p, Date.now()) : null, seer: !!p.secret,
+  god: !!p.god, abl: p.god ? godLib.skillInfo(p, Date.now()) : abilitiesOn() ? abilityInfo(p, Date.now()) : null, gi: p.god ? godLib.godInfo(p, Date.now()) : null, seer: !!p.secret,
   hat: p.god ? null : { icon: HATS[p.hat || 0].icon, name: HATS[p.hat || 0].name, coins: p.coins || 0, next: nextHat(p.coins || 0) } }; }
 function snapshot() {
   const arr = [];
@@ -846,10 +910,12 @@ function snapshot() {
       (p.connected ? 0 : 64) | (b.vy < -40 ? 128 : 0);
     arr.push([p.number, Math.round(b.x * 10) / 10, Math.round(b.y * 10) / 10, flags | (b.climb ? 256 : 0) | (p.safeUntil && Date.now() < p.safeUntil ? 512 : 0) | ((Math.max(0, Math.min(3, p.hp ?? maxHp()))) << 10) |
       (p.god ? 4096 : 0) | (p.status === 'down' ? 8192 : 0) | (Math.min(7, Math.floor((p.reviveProg || 0) / REVIVE_SEC * 8)) << 14) |
-      ((p.hat || 0) << 17) | (p.fly ? 1 << 19 : 0)]);
+      ((p.hat || 0) << 17) | (p.fly ? 1 << 19 : 0) | ((p.form || 0) << 20) | (Date.now() < (p.invisUntil || 0) ? 1 << 23 : 0) |
+      (Date.now() < (p.formStunUntil || 0) ? 1 << 24 : 0) | (Date.now() < (p.rootUntil || 0) ? 1 << 25 : 0) | (p.ghostScared ? 1 << 26 : 0)]);
   }
   const out = { t: Date.now(), p: arr };
   if (ents.count) out.e = ents.statePayload();
+  if (godShotsByTeam[0].length || godShotsByTeam[1].length) out.g = godShotsByTeam.map(a => a.map(q => [Math.round(q.x), Math.round(q.y), q.kind === 'bone' ? 1 : 2]));
   if (conjuredByTeam[0].length || conjuredByTeam[1].length) out.c = conjuredByTeam.map(a => a.map(q => [Math.round(q.x), Math.round(q.y), q.w, Math.max(0, q.until - Date.now())]));
   return out;
 }
@@ -976,6 +1042,37 @@ io.on('connection', socket => {
     const p = players.get(sidBySocket.get(socket.id)); if (!p || typeof mask !== 'number') return;
     // 1 солго, 2 оңго, 4 секирүү, 8 өйдө (тепкич), 16 ылдый, 32 аракеттенүү (E)
     p.input = { left: !!(mask & 1), right: !!(mask & 2), jump: !!(mask & 4), up: !!(mask & 8), down: !!(mask & 16), action: !!(mask & 32), ability: !!(mask & 64) }; p.lastInputAt = Date.now();
+  });
+  // 👑 Баш каармандын буйруктары: форма, досуна/чекпоинтке телепорт, баарын айыктыруу
+  socket.on('god', msg => {
+    const p = players.get(sidBySocket.get(socket.id)); const now = Date.now();
+    if (!p || !p.god || !msg || typeof msg !== 'object') return;
+    const say = m => toPlayer(p, 'msg', m), fx = kind => io.to('screen').emit('fx', [{ team: p.team, kind, x: p.body.x + C.PW / 2, y: p.body.y + C.PH / 2 }]);
+    if (p.status !== 'alive' && p.status !== 'frozen') { if (game.phase === 'playing' || game.phase === 'paused') { p.status = 'alive'; } else return; }
+    if (msg.cmd === 'form') {
+      const r = godLib.setForm(p, Number(msg.form), now);
+      if (r.msg) say(r.msg); if (r.ok) fx('god-form');
+    } else if (msg.cmd === 'tp-player') {
+      const list = teamMembers(p.team).filter(q => q.status !== 'escaped' && q.status !== 'out');
+      if (!list.length) return say('👥 Командада ойноп жаткан эч ким жок.');
+      p.tpIdx = ((p.tpIdx ?? -1) + 1) % list.length; const q = list[p.tpIdx];
+      p.body.x = q.body.x; p.body.y = q.body.y - (p.fly || p.form === 1 || p.form === 4 ? 40 : 0); p.body.vx = 0; p.body.vy = 0; fx('god-form');
+      say(`👥 ${q.name} аттуу оюнчунун жанындасың (${p.tpIdx + 1}/${list.length}).`);
+    } else if (msg.cmd === 'tp-cp') {
+      const cps = level.checkpointsByTeam[p.team]; if (!cps.length) return;
+      p.cpIdx = ((p.cpIdx ?? -1) + 1) % cps.length; const c = cps[p.cpIdx];
+      const cf = p.form; placeAt(p, [c.x, c.y]); p.form = cf; fx('god-form');
+      say(`🚩 ${p.cpIdx + 1}/${cps.length}-чекпоинт.`);
+    } else if (msg.cmd === 'heal') {
+      let n = 0;
+      for (const q of teamMembers(p.team)) {
+        if (q.status === 'down') { revivePlayer(q, p, now); n++; }
+        else if (q.status === 'alive' && q.hp < maxHp()) { q.hp = maxHp(); q.dirty = true; n++; }
+        q.rootUntil = 0;
+      }
+      fx('ability-heal'); say(n ? `💚 ${n} оюнчу айыкты.` : '💚 Баары соо.');
+    }
+    p.dirty = true; markWorld();
   });
   // 📍 Белгилер: 0 «Мен бул жерде!», 1 «Жардам бер!», 2 «Бул жакка кел!»
   socket.on('signal', type => {

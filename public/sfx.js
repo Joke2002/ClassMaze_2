@@ -59,6 +59,14 @@ window.ClassMazeSfx = (() => {
     'ability-stone': () => { tone(90, 0.25, 'square', 0.3, 0.6); noise(0.15, 0.3, 400); },
     'ability-dash': () => noise(0.18, 0.3, 2500, 1.5),
     'ability-airjump': () => tone(500, 0.15, 'sine', 0.25, 1.8),
+    'god-form': () => { noise(0.35, 0.3, 600, 0.8); tone(160, 0.4, 'sawtooth', 0.2, 0.5); },
+    'god-defeated': () => [659, 523, 392, 262].forEach((f, k) => tone(f, 0.22, 'square', 0.22, 0, k * 0.08)),
+    'god-slam': () => { tone(60, 0.6, 'sawtooth', 0.4, 0.5); noise(0.5, 0.45, 200, 0.6); },
+    'god-webhit': () => noise(0.25, 0.25, 5000, 3),
+    'god-bone': () => tone(700, 0.1, 'square', 0.15, 0.6),
+    'god-web': () => noise(0.15, 0.2, 4000, 2),
+    'god-dive': () => tone(900, 0.3, 'sawtooth', 0.15, 0.3),
+    'god-invis': () => tone(1200, 0.5, 'sine', 0.2, 0.3),
     'ability-god-fly': () => [784, 988, 1175].forEach((f, k) => tone(f, 0.18, 'triangle', 0.25, 0, k * 0.05))
   };
   function play(kind, e = {}) { const f = SOUNDS[kind]; if (f) try { f(e); } catch (_) { /* үн милдеттүү эмес */ } }

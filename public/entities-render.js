@@ -89,7 +89,7 @@ window.ClassMazeEntities = (() => {
     if (big) { ctx.fillStyle = '#4a4260'; ctx.beginPath(); ctx.moveTo(-6, -9); ctx.lineTo(0, -17); ctx.lineTo(6, -9); ctx.fill(); }
     ctx.fillStyle = big ? '#ff2d5a' : '#1b1510'; ctx.fillRect(0.5, -8.5, 2, 2); ctx.fillRect(-2.5, -8.5, 2, 2);
     ctx.restore();
-    if (big) { for (let k = 0; k < 3; k++) { ctx.fillStyle = k < hp ? '#ff3b6b' : 'rgba(255,255,255,0.18)'; ctx.beginPath(); ctx.arc(x - 10 + k * 10, y - 40, 3.5, 0, TAU); ctx.fill(); } }
+    if (big && hp >= 0) { for (let k = 0; k < 3; k++) { ctx.fillStyle = k < hp ? '#ff3b6b' : 'rgba(255,255,255,0.18)'; ctx.beginPath(); ctx.arc(x - 10 + k * 10, y - 40, 3.5, 0, TAU); ctx.fill(); } }
   }
   function roach(ctx, x, y, f, t, dead) {
     ctx.save(); ctx.translate(x, y); ctx.scale(f, dead ? -1 : 1);
@@ -260,7 +260,14 @@ window.ClassMazeEntities = (() => {
   const PING = ['📍', '🆘', '👉'];
   function overlay(ctx, players, t, pw, ph, ex = {}) {
     for (const p of players) {
-      const cx = p.x + pw / 2;
+      const cx = p.x + pw / 2, form = (p.f >> 20) & 7;
+      if (p.f & (1 << 25)) {                              // 🕸️ торго илинген оюнчу
+        ctx.save(); ctx.strokeStyle = 'rgba(235,235,245,0.85)'; ctx.lineWidth = 1;
+        for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; ctx.beginPath(); ctx.moveTo(cx, p.y + ph / 2); ctx.lineTo(cx + Math.cos(a) * 18, p.y + ph / 2 + Math.sin(a) * 18); ctx.stroke(); }
+        for (const r of [7, 13, 18]) { ctx.beginPath(); ctx.arc(cx, p.y + ph / 2, r, 0, TAU); ctx.stroke(); }
+        ctx.restore();
+      }
+      if (form) continue;                                 // душман кейпиндеги баш каармандын таажысы көрүнбөйт
       if (p.f & 4096) {                                   // 👑 баш каарман: алтын аура жана таажы
         ctx.save(); ctx.globalCompositeOperation = 'lighter';
         const g = ctx.createRadialGradient(cx, p.y + ph / 2, 2, cx, p.y + ph / 2, 30);
@@ -303,8 +310,8 @@ window.ClassMazeEntities = (() => {
   // Окуялар → бөлүкчөлөр
   function onFx(list, emit) {
     for (const e of list) {
-      const n = { stomp: 14, chest: 26, rune: 12, runefail: 10, secret: 30, burn: 34, lamp: 20, crumble: 10, worm: 8, 'guardian-hit': 18, 'guardian-down': 40, revive: 6, deny: 0, spider: 0, hurt: 12, down: 16, 'revive-player': 26, note: 8, stun: 22, 'ability-flare': 34, 'ability-heal': 26, 'ability-stone': 12, 'ability-dash': 14, 'ability-airjump': 10, 'ability-god-fly': 20 }[e.kind] || 0;
-      const col = { stomp: '#efe7d2', chest: '#ffd34a', rune: '#ffd86b', runefail: '#9aa0b8', secret: '#c79bff', burn: '#ff8a33', lamp: '#bfe9ff', crumble: '#8a8496', worm: '#6b4a2a', 'guardian-hit': '#ff3b6b', 'guardian-down': '#ff9fd0', revive: '#efe7d2', hurt: '#ff4d6d', down: '#9aa0b8', 'revive-player': '#3ddc97', note: '#f5e6b8', stun: '#ffe66b', 'ability-flare': '#ff8a33', 'ability-heal': '#5fffb0', 'ability-stone': '#c9a46a', 'ability-dash': '#ffe14d', 'ability-airjump': '#e6fbff', 'ability-god-fly': '#ffd700' }[e.kind] || '#fff';
+      const n = { stomp: 14, chest: 26, rune: 12, runefail: 10, secret: 30, burn: 34, lamp: 20, crumble: 10, worm: 8, 'guardian-hit': 18, 'guardian-down': 40, revive: 6, deny: 0, spider: 0, hurt: 12, down: 16, 'revive-player': 26, note: 8, stun: 22, 'ability-flare': 34, 'ability-heal': 26, 'ability-stone': 12, 'ability-dash': 14, 'ability-airjump': 10, 'ability-god-fly': 20, 'god-form': 30, 'god-defeated': 36, 'god-slam': 40, 'god-webhit': 14, 'god-dive': 10, 'god-bone': 4, 'god-web': 4, 'god-invis': 24 }[e.kind] || 0;
+      const col = { stomp: '#efe7d2', chest: '#ffd34a', rune: '#ffd86b', runefail: '#9aa0b8', secret: '#c79bff', burn: '#ff8a33', lamp: '#bfe9ff', crumble: '#8a8496', worm: '#6b4a2a', 'guardian-hit': '#ff3b6b', 'guardian-down': '#ff9fd0', revive: '#efe7d2', hurt: '#ff4d6d', down: '#9aa0b8', 'revive-player': '#3ddc97', note: '#f5e6b8', stun: '#ffe66b', 'ability-flare': '#ff8a33', 'ability-heal': '#5fffb0', 'ability-stone': '#c9a46a', 'ability-dash': '#ffe14d', 'ability-airjump': '#e6fbff', 'ability-god-fly': '#ffd700', 'god-form': '#b77bff', 'god-defeated': '#ffd86b', 'god-slam': '#8a6a4a', 'god-webhit': '#f0f0ff', 'god-dive': '#2a2238', 'god-bone': '#efe7d2', 'god-web': '#f0f0ff', 'god-invis': '#9fe3ff' }[e.kind] || '#fff';
       for (let k = 0; k < n; k++) {
         const a = Math.random() * TAU, sp = 40 + Math.random() * 140;
         emit({ x: e.x, y: e.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60, ay: 260, life: 0.9, max: 0.9, size: 1.2 + Math.random() * 1.8, color: col, add: ['chest', 'rune', 'secret', 'burn', 'lamp', 'guardian-down', 'revive-player', 'stun', 'ability-flare', 'ability-heal', 'ability-dash', 'ability-god-fly'].includes(e.kind) });
@@ -321,5 +328,35 @@ window.ClassMazeEntities = (() => {
       ctx.restore();
     }
   }
-  return { draw, lights, overlay, onFx, drawConjured };
+  // 👑 Баш каармандын душман формалары: кадимки душмандардын эле сүрөтү (оюнчулар айырмалай албайт)
+  function drawGodForm(ctx, p, form, t, pw, ph) {
+    const x = p.x + pw / 2, f = p.f & 2 ? -1 : 1, stunned = p.f & (1 << 24), invis = p.f & (1 << 23), scared = p.f & (1 << 26);
+    ctx.save();
+    if (invis) ctx.globalAlpha = 0.07 + Math.abs(Math.sin(t * 2)) * 0.05;
+    const by = p.y + ph;                                // бутунун деңгээли
+    if (form === 1) bat(ctx, x, by - 12, f, t, 7);
+    else if (form === 2) skeleton(ctx, x, by - 15, f, t, false, false);
+    else if (form === 3) { ctx.translate(x, by - 9); ctx.scale(1.15, 1.15); spiderBody(ctx, t); }
+    else if (form === 4) ghost(ctx, x, by - 16, f, scared ? 3 : 2, t, 3);
+    else if (form === 5) skeleton(ctx, x, by - 26, f, t, false, true, -1, 0);
+    ctx.restore();
+    if (stunned) { ctx.fillStyle = '#ffe66b'; ctx.font = '10px Arial'; ctx.textAlign = 'center'; for (let k = 0; k < 3; k++) { const a = t * 5 + k * 2.1; ctx.fillText('✦', x + Math.cos(a) * 13, p.y - 8 + Math.sin(a) * 4); } }
+  }
+  function spiderBody(ctx, t) {
+    ctx.strokeStyle = '#1c1820'; ctx.lineWidth = 2;
+    for (let s = -1; s <= 1; s += 2) for (let k = 0; k < 4; k++) { const wig = Math.sin(t * 14 + k) * 2; ctx.beginPath(); ctx.moveTo(s * 4, -2 + k * 2); ctx.lineTo(s * 11, -7 + k * 4 + wig); ctx.lineTo(s * 14, 2 + k * 3); ctx.stroke(); }
+    ctx.fillStyle = '#2a2230'; ctx.beginPath(); ctx.ellipse(0, -3, 7, 6, 0, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.ellipse(0, 5, 5, 4, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#c0283a'; ctx.beginPath(); ctx.moveTo(-2, -6); ctx.lineTo(2, -6); ctx.lineTo(0, -1); ctx.fill();
+    ctx.fillStyle = '#ff3b4e'; for (const ex of [-3, -1, 1, 3]) ctx.fillRect(ex - 0.6, 6, 1.4, 1.4);
+  }
+  // Учкан сөөк (1) жана тор (2)
+  function drawGodShots(ctx, list, t) {
+    for (const [x, y, k] of list) {
+      ctx.save(); ctx.translate(x, y);
+      if (k === 1) { ctx.rotate(t * 14); ctx.strokeStyle = '#efe7d2'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-7, 0); ctx.lineTo(7, 0); ctx.stroke(); ctx.fillStyle = '#efe7d2'; for (const s of [-7, 7]) { ctx.beginPath(); ctx.arc(s, -2, 2.2, 0, TAU); ctx.arc(s, 2, 2.2, 0, TAU); ctx.fill(); } }
+      else { ctx.strokeStyle = 'rgba(235,235,245,0.9)'; ctx.lineWidth = 1; for (let a = 0; a < 6; a++) { ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * 9, Math.sin(a) * 9); ctx.stroke(); } ctx.beginPath(); ctx.arc(0, 0, 5, 0, TAU); ctx.stroke(); }
+      ctx.restore();
+    }
+  }
+  return { draw, lights, overlay, onFx, drawConjured, drawGodForm, drawGodShots };
 })();

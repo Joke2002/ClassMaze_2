@@ -107,7 +107,7 @@
     if (clockOffset === null || off < clockOffset - 1000) clockOffset = off;
     else clockOffset = off < clockOffset ? off : clockOffset + (off - clockOffset) * 0.02;
     if (snaps.length && s.t <= snaps[snaps.length - 1].t) snaps.length = 0;
-    snaps.push({ t: s.t, m: new Map(s.p.map(a => [a[0], a])), e: s.e || null, c: s.c || null });
+    snaps.push({ t: s.t, m: new Map(s.p.map(a => [a[0], a])), e: s.e || null, c: s.c || null, g: s.g || null });
     if (snaps.length > 40) snaps.splice(0, snaps.length - 40);
   });
   socket.on('msg', pushFeed);
@@ -1570,7 +1570,11 @@
       if (EX && lastSnap && lastSnap.c && lastSnap.c[tm]) EX.drawConjured(ctx, lastSnap.c[tm], t);
     }
     drawParticles(false, vx0, vx1, vy0, vy1);
-    for (const p of viewPlayers) { const pm = meta.get(p.n); if (pm) drawPlayer(pm, p, t, dt); }
+    for (const p of viewPlayers) {
+      const pm = meta.get(p.n), form = (p.f >> 20) & 7;   // 👑 душман кейпиндеги баш каарман — кадимки душмандай тартылат
+      if (form && EX) EX.drawGodForm(ctx, p, form, t, L.pw, L.ph); else if (pm) drawPlayer(pm, p, t, dt);
+    }
+    { const ls = snaps[snaps.length - 1]; if (EX && ls && ls.g && ls.g[team]) EX.drawGodShots(ctx, ls.g[team], t); }
     if (EX) EX.overlay(ctx, viewPlayers, t, L.pw, L.ph, { pings, now: performance.now(), hats: W && W.hats, meta });
     const lights = collectLights(viewPlayers, t, vx0, vx1, vy0, vy1);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

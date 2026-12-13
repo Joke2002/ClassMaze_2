@@ -750,6 +750,59 @@ body.god .player-icon { box-shadow: 0 0 22px #ffd700; border-color: #ffd700; }
 .summary button { margin-top: 12px; padding: 10px 22px; border: 0; border-radius: 12px; background: #3ddc97; color: #062; font-weight: 900; }
 @media (orientation: landscape) and (max-height: 520px) { .pings button { padding: 5px 4px; font-size: 11px; } .abl { width: 64px; height: 64px; border-radius: 50%; } .secret .sym { font-size: 24px; } }
 .joystick-direction.down { position: absolute; left: 50%; bottom: 8%; transform: translateX(-50%); opacity: .5; font-size: 12px; }
+
+/* ── Маалымат блогу ── */
+.info { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+body.god .pings { display: none; }
+body.god .info > * { order: 3; } body.god .info > .topbar { order: 0; } body.god #godPanel { order: 1; } body.god #secretCard { order: 2; }
+body.god .lives { display: none; } body.god #respawnBtn { display: none; }
+body.god #rule { display: none; }
+
+/* ── 👑 Баш каармандын панели жана өзгөчө дизайны ── */
+.godpanel { border: 2px solid #ffd700; border-radius: 16px; padding: 10px; background:
+  radial-gradient(circle at 15% 0%, #5a2a8a 0%, transparent 55%), linear-gradient(150deg, #2a123f, #140a22); box-shadow: 0 0 24px #ffd70033, inset 0 0 18px #b77bff22; }
+.gp-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 11px; font-weight: 900; letter-spacing: 1px; color: #ffd700; margin-bottom: 8px; }
+.gp-head b { font-size: 13px; color: #fff; letter-spacing: 0; white-space: nowrap; }
+.gp-forms { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.gp-forms button { position: relative; aspect-ratio: 1; min-height: 44px; border-radius: 14px; border: 2px solid #6b4a9a; background: linear-gradient(160deg, #3a1f5c, #1c0f30); color: #fff; font-size: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2px; touch-action: manipulation; }
+.gp-forms button small { font-size: 8px; font-weight: 800; color: #d9c6ff; margin-top: 1px; }
+.gp-forms button.sel { border-color: #ffd700; background: linear-gradient(160deg, #6a3fa0, #3a1f5c); box-shadow: 0 0 14px #ffd70088; }
+.gp-forms button:disabled { opacity: .35; }
+.gp-tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+.gp-tools button { border-radius: 12px; border: 1px solid #8a6a2a; background: linear-gradient(160deg, #4a3510, #231806); color: #fff2c4; font-size: 18px; padding: 6px 2px; display: flex; flex-direction: column; align-items: center; touch-action: manipulation; }
+.gp-tools button small { font-size: 9px; font-weight: 800; margin-top: 2px; }
+.gp-tools button:active, .gp-forms button:active { transform: scale(.93); }
+body.god { background: radial-gradient(circle at 50% 120%, #3a1a5a, #0b0614 70%) fixed; }
+body.god .topbar { border-color: #ffd700; background: linear-gradient(120deg, #3a2410, #1c0f30); }
+body.god .joystick { border-color: #b77bff; box-shadow: 0 0 26px #b77bff55; }
+body.god .joystick-thumb { background: radial-gradient(circle at 35% 30%, #ffe68a, #d99a1a 55%, #6a3f08); border-color: #ffd700; box-shadow: 0 0 18px #ffd700aa; }
+body.god .jump { border-color: #b77bff !important; background: radial-gradient(circle at 40% 30%, #5a2f8a, #24103a) !important; }
+body.god .abl { border-color: #ffd700; background: linear-gradient(160deg, #6a3fa0, #2a123f); }
+body.god .abl span { font-size: 26px; }
+body.god .jump-label { color: #ffd700; }
+
+/* ── Туурасынан: 3 тилке — джойстик | маалымат | баскычтар (эч нерсе үстөмөлөнбөйт) ── */
+@media (orientation: landscape) and (max-height: 600px) {
+  #pad { display: grid !important; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr); column-gap: 12px;
+    height: calc(100dvh - 44px); padding: 4px 10px calc(4px + env(safe-area-inset-bottom)) !important; overflow: hidden; }
+  #pad .controls { display: contents !important; }
+  #pad .info { grid-column: 2; grid-row: 1; overflow-y: auto; gap: 6px; padding: 2px 2px 6px; -webkit-overflow-scrolling: touch; }
+  #pad .joystick-area { grid-column: 1; grid-row: 1; align-self: center; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  #pad .jump-area { grid-column: 3; grid-row: 1; align-self: center; display: flex !important; flex-direction: column !important; align-items: center; gap: 8px; }
+  #pad .joystick { width: min(44vh, 170px) !important; height: min(44vh, 170px) !important; min-width: 0 !important; min-height: 0 !important; }
+  #pad .jump { width: min(34vh, 140px) !important; height: min(34vh, 140px) !important; min-width: 0 !important; min-height: 0 !important; }
+  #pad .act-row { gap: 8px; }
+  #pad .act, #pad .abl { width: min(17vh, 66px) !important; height: min(17vh, 66px) !important; border-radius: 16px; }
+  #pad .joystick-label, #pad .jump-label { display: none; }
+  #pad #rule { display: none; }
+  #pad .topbar { padding: 5px 10px; }
+  #pad .top-actions { gap: 6px; }
+  #pad .top-actions .action-btn { padding: 6px 8px; font-size: 11px; min-height: 0; }
+  #pad .pings button { padding: 6px 4px; font-size: 11px; }
+  #pad .secret { padding: 6px 10px; font-size: 11px; } #pad .secret .sym { font-size: 22px; margin-top: 2px; }
+  #pad .gp-forms button { min-height: 38px; font-size: 20px; border-radius: 12px; }
+  #pad .gp-tools button { padding: 4px 2px; font-size: 15px; }
+}
 </style>
 </head>
 
@@ -786,6 +839,7 @@ body.god .player-icon { box-shadow: 0 0 22px #ffd700; border-color: #ffd700; }
 
 <div id="pad" class="hidden">
 
+  <div class="info">
   <div class="topbar">
 
     <div class="player">
@@ -820,6 +874,19 @@ body.god .player-icon { box-shadow: 0 0 22px #ffd700; border-color: #ffd700; }
     <button data-sig="0">📍 Мен бул жерде</button>
     <button data-sig="1">🆘 Жардам бер</button>
     <button data-sig="2">👉 Бери кел</button>
+  </div>
+
+  <!-- 👑 БАШ КААРМАНДЫН ПАНЕЛИ: формалар жана куралдар -->
+  <div id="godPanel" class="godpanel hidden">
+    <div class="gp-head"><span>👑 БАШ КААРМАНДЫН ПАНЕЛИ</span><b id="gpForm">👑 Баш каарман</b></div>
+    <div class="gp-forms" id="gpForms"></div>
+    <div class="gp-tools">
+      <button data-god="tp-player">👥<small>Досуна</small></button>
+      <button data-god="tp-cp">🚩<small>Чекпоинт</small></button>
+      <button data-god="heal">💚<small>Баарын айыктыр</small></button>
+      <button data-god="runes">🔮<small>Руналар</small></button>
+    </div>
+  </div>
   </div>
 
   <div class="controls">
@@ -1203,10 +1270,10 @@ body.god .player-icon { box-shadow: 0 0 22px #ffd700; border-color: #ffd700; }
     $('meElement').textContent = `${p.team === 0 ? '🔵 BLUE' : '🔴 RED'} · ${e.name.toUpperCase()} ELEMENT`;
 
     renderLives(p.teamLives ?? p.lives, !firstShow);
-    renderHp(p); renderAbility(p.abl);
+    renderHp(p); renderAbility(p.abl); renderGod(p);
     document.body.classList.toggle('god', !!p.god);
     if (p.god) {
-      $('meIcon').textContent = '👑'; $('meElement').textContent = `${p.team === 0 ? '🔵 BLUE' : '🔴 RED'} · БАШ КААРМАН · БАРДЫК СТИХИЯ`; }
+      $('meElement').textContent = `${p.team === 0 ? '🔵 BLUE' : '🔴 RED'} · БАШ КААРМАН · БАРДЫК СТИХИЯ`; }
     $('meHat').textContent = p.hat ? `${p.hat.icon ? p.hat.icon + ' ' : ''}${p.hat.coins} 🪙${p.hat.next ? ` → ${p.hat.next.icon} ${p.hat.next.need}` : ''}` : '';
     if (p.st !== 'down') { $('downCard').classList.add('hidden'); clearInterval(downTimer); }
     if (p.phase !== 'playing' && p.phase !== 'paused') $('secretCard').classList.add('hidden');
@@ -1552,16 +1619,47 @@ body.god .player-icon { box-shadow: 0 0 22px #ffd700; border-color: #ffd700; }
     if (navigator.vibrate) navigator.vibrate(30);
   });
   addEventListener('keydown', e => {
-    if (!joined || document.activeElement === $('name')) return;
+    if (!joined || (me && me.god) || document.activeElement === $('name')) return;
     const k = { Digit1: 0, Digit2: 1, Digit3: 2 }[e.code];
     if (k !== undefined) socket.emit('signal', k);
   });
 
+  // 👑 Баш каармандын панели
+  let lastSecret = null, godForms = null;
+  function renderGod(p) {
+    const gp = $('godPanel'); gp.classList.toggle('hidden', !p.god);
+    if (!p.god || !p.gi) return;
+    const gi = p.gi;
+    if (!godForms || $('gpForms').children.length !== gi.forms.length) {
+      godForms = gi.forms;
+      $('gpForms').innerHTML = gi.forms.map(f => `<button data-form="${f.id}" title="${f.name}: ${f.skill}">${f.icon}<small>${f.name}</small></button>`).join('');
+    }
+    [...$('gpForms').children].forEach(b => { const id = Number(b.dataset.form); b.classList.toggle('sel', id === gi.form); b.disabled = id !== 0 && gi.lockMs > 0; });
+    const f = gi.forms[gi.form];
+    $('gpForm').textContent = gi.lockMs > 0 ? `⛔ ${Math.ceil(gi.lockMs / 1000)} с адамсың` : gi.stunMs > 0 ? `✦ токтотулду` : `${f.icon} ${f.name}${gi.fly ? ' · ✈️' : ''}`;
+    $('meIcon').textContent = f.icon;
+  }
+  $('gpForms').addEventListener('click', e => { const b = e.target.closest('button[data-form]'); if (b && !b.disabled) { socket.emit('god', { cmd: 'form', form: Number(b.dataset.form) }); if (navigator.vibrate) navigator.vibrate(40); } });
+  document.querySelector('.gp-tools').addEventListener('click', e => {
+    const b = e.target.closest('button[data-god]'); if (!b) return;
+    if (b.dataset.god === 'runes') { if (lastSecret) $('secretCard').classList.toggle('hidden'); else setStatus('🔮 Бул картада руна жок же оюн башталган эмес.'); return; }
+    socket.emit('god', { cmd: b.dataset.god }); if (navigator.vibrate) navigator.vibrate(30);
+  });
+  addEventListener('keydown', e => {
+    if (!joined || !me || !me.god || document.activeElement === $('name')) return;
+    const form = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Digit5: 4, Digit6: 5 }[e.code];
+    if (form !== undefined) socket.emit('god', { cmd: 'form', form });
+    const tool = { KeyT: 'tp-player', KeyC: 'tp-cp', KeyH: 'heal' }[e.code];
+    if (tool) socket.emit('god', { cmd: tool });
+  });
+
   // 🔮 Жашыруун маалымат — ушул оюнчунун телефонунда гана
   socket.on('secret', card => {
+    lastSecret = card;
     const box = $('secretCard');
+    const keepHidden = me && me.god && box.classList.contains('hidden');   // баш каарманга 🔮 баскычы менен гана
     box.innerHTML = `<b>${card.title}</b><div>${card.text}</div><div class="sym">${card.symbols.map((s, i) => `<span>${s}<small>${i + 1}</small></span>`).join('')}</div>`;
-    box.classList.remove('hidden');
+    if (!keepHidden) box.classList.remove('hidden');
     if (navigator.vibrate) navigator.vibrate([60, 40, 60]);
   });
   // 🆘 Жыгылуу
