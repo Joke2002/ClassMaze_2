@@ -4,7 +4,14 @@
   const canvas = $('game');
   const screenCtx = canvas.getContext('2d');
   let viewCanvas = document.createElement('canvas');
-  let mainCtx = viewCanvas.getContext('2d');
+  let mainCtx = viewCanvas.getContext('2d'), viewMainCtx = mainCtx;
+  // Экрандын canvas'ында setTransform ар бир көрүнүштүн жылышын (viewOffX) кошот — көрүнүштөр түз тартылат
+  let viewOffX = 0;
+  const baseSetTransform = CanvasRenderingContext2D.prototype.setTransform;
+  screenCtx.setTransform = function (a, b, c, d, e, f) {
+    if (typeof a === 'object') return baseSetTransform.call(this, a);
+    return baseSetTransform.call(this, a, b, c, d, (e || 0) + viewOffX, f);
+  };
   let ctx = mainCtx;
   let bgTmp = null, bgCtx = null, bgMain = null, bgMainCtx = null;
   const BGS = 0.5;
@@ -21,7 +28,7 @@
   let meta = new Map();       // номер -> оюнчунун маалыматы
   const snaps = [];           // координата снапшоттору (интерполяция үчүн)
   let clockOffset = null;     // сервердин убактысы - бул компьютердин убактысы
-  const RENDER_DELAY = 70;    // мс: эки снапшоттун ортосун тегиз көрсөтүү үчүн
+  const RENDER_DELAY = 35;    // мс: эки снапшоттун ортосун тегиз көрсөтүү үчүн (сервер 60 Гц жөнөтөт)
   let viewW = 1, viewH = 1, fullW = 2, dpr = 1;
   let renderTeams = [0, 1];
   let cam = { x: 0, y: 0, z: 1, ready: false };
@@ -35,16 +42,23 @@
   // Сапат: алсыз компьютерде автоматтык түрдө жөнөкөйлөтүлөт (?q=low / ?q=high менен мажбурлоого болот)
   const QS = new URLSearchParams(location.search).get('q');
   let lowQ = QS === 'low', fpsN = 0, fpsT = 0;
+  // Пиксель бюджети: ?q=high — толук сапат; ?q=low — эң жеңил; демейки — 1,25 млн пиксель жана FPS боюнча автоматтык тууралоо
+  const BUDGET_MAX = QS === 'high' ? 1e9 : QS === 'low' ? 0.6e6 : 1.25e6, BUDGET_MIN = 0.45e6;
+  let pxBudget = BUDGET_MAX, fpsShow = false, lastFps = 0, goodWindows = 0;
+  addEventListener('keydown', e => { if (e.code === 'KeyF' && !e.ctrlKey && !e.metaKey && document.activeElement === document.body) fpsShow = !fpsShow; });
   let shake = 0, flash = 0, flashSeed = 0, nextFlash = 3, banner = null, curZone = -1;
 
   // ───────── Өлчөм ─────────
   function resize() {
     const r = wrap.getBoundingClientRect();
-    dpr = Math.min(2, window.devicePixelRatio || 1);
     fullW = Math.max(2, r.width); viewW = Math.max(1, fullW / renderTeams.length); viewH = Math.max(1, r.height);
+    // ⚡ Ички чечилиш: экрандын пиксель санын «бюджет» менен чектейбиз. Ноутбуктун 125–150% масштабында
+    // же 4K проектордо canvas 2–4 эсе чоң болуп, FPS түшүп калчу. Браузер сүрөттү экранга өзү чоңойтот.
+    const baseDpr = Math.min(2, window.devicePixelRatio || 1);
+    dpr = Math.max(0.35, Math.min(baseDpr, Math.sqrt(pxBudget / (fullW * viewH))));
     canvas.width = Math.round(fullW * dpr); canvas.height = Math.round(viewH * dpr);
     viewCanvas.width = Math.ceil(viewW * dpr); viewCanvas.height = Math.ceil(viewH * dpr);
-    mainCtx = viewCanvas.getContext('2d'); ctx = mainCtx;
+    viewMainCtx = viewCanvas.getContext('2d'); mainCtx = viewMainCtx; ctx = mainCtx;
     lightC = document.createElement('canvas');
     lightC.width = Math.ceil(viewW * LS); lightC.height = Math.ceil(viewH * LS);
     lctx = lightC.getContext('2d');
@@ -1482,7 +1496,11 @@
     lctx.globalCompositeOperation = 'source-over'; lctx.globalAlpha = 1;
     lctx.clearRect(0, 0, lw, lh);
     lctx.imageSmoothingEnabled = true;
-    lctx.drawImage(darkMap, ox * LS, oy * LS, L.W * z * LS, L.H * z * LS);
+    {   // караңгылык картасынын көрүнгөн бөлүгү гана (мурда бүт карта ар кадрда тартылчу)
+      const sx = Math.max(0, -ox / z), sy = Math.max(0, -oy / z), sw = Math.min(L.W - sx, viewW / z + 2), sh = Math.min(L.H - sy, viewH / z + 2);
+      const kx = darkMap.width / L.W, ky = darkMap.height / L.H;
+      if (sw > 0 && sh > 0) lctx.drawImage(darkMap, sx * kx, sy * ky, sw * kx, sh * ky, (ox + sx * z) * LS, (oy + sy * z) * LS, sw * z * LS, sh * z * LS);
+    }
     lctx.globalCompositeOperation = 'destination-out';
     if (flash > 0.05) {   // чагылган жаркылдаганда аймак жарык болот
       const T = L.tile;
@@ -1600,7 +1618,17 @@
   function frame(nowPerf) {
     const dt = Math.min(0.1, (nowPerf - lastFrame) / 1000); lastFrame = nowPerf;
     fpsN++; fpsT += dt;
-    if (fpsT > 4) { if (!QS && !lowQ && fpsN / fpsT < 35 && !document.hidden) lowQ = true; fpsN = 0; fpsT = 0; }
+    if (fpsT > 2) {
+      lastFps = fpsN / fpsT;
+      if (!QS && !document.hidden) {
+        // Динамикалык чечилиш: FPS төмөн болсо пикселди азайтабыз, туруктуу жогору болсо акырындап кайтарабыз
+        if (lastFps < 45 && pxBudget > BUDGET_MIN) { pxBudget = Math.max(BUDGET_MIN, pxBudget * 0.72); goodWindows = 0; resize(); }
+        else if (lastFps < 35 && !lowQ) lowQ = true;
+        else if (lastFps > 57) { if (++goodWindows >= 3 && pxBudget < BUDGET_MAX) { pxBudget = Math.min(BUDGET_MAX, pxBudget * 1.15); goodWindows = 0; resize(); } }
+        else goodWindows = 0;
+      }
+      fpsN = 0; fpsT = 0;
+    }
     const t = nowPerf / 1000;
     syncRenderLayout();
     screenCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1620,12 +1648,22 @@
     shake = Math.max(0, shake - dt * 18);
     for (let index = 0; index < renderTeams.length; index++) {
       const team = renderTeams[index];
-      const layer = renderViewport(team, list, dt, t);
-      screenCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      screenCtx.drawImage(layer, 0, 0, layer.width, layer.height, index * viewW, 0, viewW, viewH);
+      // ⚡ Түз тартуу: ар бир команданын көрүнүшү экрандын canvas'ына дароо тартылат (кошумча толук көчүрмө жок).
+      viewOffX = Math.round(index * viewW * dpr);
+      screenCtx.save(); baseSetTransform.call(screenCtx, 1, 0, 0, 1, 0, 0);
+      screenCtx.beginPath(); screenCtx.rect(viewOffX, 0, Math.ceil(viewW * dpr), canvas.height); screenCtx.clip();
+      mainCtx = screenCtx;
+      renderViewport(team, list, dt, t);
+      screenCtx.restore(); viewOffX = 0;
     }
+    mainCtx = viewMainCtx;
     // Эки катышуучу команда болсо — бөлгүч; жалгыз командада толук экран бир камерага берилет.
     if (renderTeams.length === 2) { screenCtx.fillStyle = 'rgba(225,236,248,.45)'; screenCtx.fillRect(viewW - 1, 0, 2, viewH); }
+    if (fpsShow) {   // F баскычы: FPS жана ички чечилиш (мугалим текшерүү үчүн)
+      screenCtx.setTransform(dpr, 0, 0, dpr, 0, 0); screenCtx.fillStyle = 'rgba(0,0,0,.6)'; screenCtx.fillRect(8, viewH - 30, 230, 22);
+      screenCtx.fillStyle = '#9fffcf'; screenCtx.font = 'bold 13px monospace';
+      screenCtx.fillText(`FPS ${lastFps.toFixed(0)} · ${canvas.width}×${canvas.height} · ${lowQ ? 'LOW' : 'HQ'}`, 14, viewH - 14);
+    }
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

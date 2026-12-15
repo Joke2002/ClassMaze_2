@@ -728,6 +728,7 @@ button {
 @media (max-height: 900px) and (orientation: portrait) { .jump { width: min(36vw, 170px) !important; height: min(36vw, 170px) !important; min-width: 130px !important; min-height: 130px !important; } .secret .sym { font-size: 24px; } .secret { font-size: 12px; padding: 7px 10px; } }
 .me-hp { color: #ff6b81; letter-spacing: 1px; }
 .me-hat { color: #ffd86b; font-weight: 700; font-size: 11px; }
+.me-lat { font-size: 11px; font-weight: 800; }
 .secret { border: 2px solid #c79bff; border-radius: 14px; padding: 9px 12px; background: linear-gradient(135deg, #2a1650, #160c2e); color: #efe4ff; font-size: 13px; box-shadow: 0 0 18px #9b6bff55; }
 .secret .sym { display: flex; gap: 10px; justify-content: center; margin-top: 6px; font-size: 30px; color: #ffe08a; text-shadow: 0 0 10px #ffcf4a; }
 .secret .sym span { display: flex; flex-direction: column; align-items: center; }
@@ -803,6 +804,27 @@ body.god .jump-label { color: #ffd700; }
   #pad .gp-forms button { min-height: 38px; font-size: 20px; border-radius: 12px; }
   #pad .gp-tools button { padding: 4px 2px; font-size: 15px; }
 }
+
+/* ── 🎮 Багыт баскычтары ── */
+.dpad { --ds: min(17vw, 70px); display: grid; grid-template-columns: repeat(3, var(--ds)); grid-template-rows: repeat(3, var(--ds)); gap: 6px;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.dpad > div { display: flex; align-items: center; justify-content: center; border-radius: 16px; color: #dceaff; }
+.dpad .dk { font-size: calc(var(--ds) * .42); font-weight: 900; border: 2px solid #3d7bc8; background: linear-gradient(160deg, #1d3a62, #0f2038);
+  box-shadow: 0 4px 0 #081426, 0 6px 14px #0007; transition: transform .05s; }
+.dpad .dg { font-size: calc(var(--ds) * .26); color: #6f93c4; border: 1px dashed #2a4a74; background: rgba(20,40,70,.35); }
+.dpad .dmid { border-radius: 50%; background: radial-gradient(circle, #1b3150 0%, transparent 70%); }
+.dpad .dk.on { background: linear-gradient(160deg, #3b8cf0, #1f5fb8); border-color: #9fd0ff; transform: translateY(3px) scale(.96); box-shadow: 0 1px 0 #081426, 0 0 18px #4aa3ffaa; }
+.dpad .dg.on { background: rgba(59,140,240,.55); color: #fff; border-style: solid; }
+body.god .dpad .dk { border-color: #b77bff; background: linear-gradient(160deg, #3a1f5c, #1c0f30); box-shadow: 0 4px 0 #12061f, 0 6px 14px #0007; }
+body.god .dpad .dk.on { background: linear-gradient(160deg, #ffd34a, #c98a12); border-color: #fff2b0; color: #2a1600; box-shadow: 0 1px 0 #12061f, 0 0 18px #ffd700aa; }
+body.god .dpad .dg { border-color: #5a3a86; color: #b9a2e0; }
+@media (orientation: landscape) and (max-height: 600px) { .dpad { --ds: min(14vh, 64px); gap: 5px; } }
+@media (orientation: portrait) {
+  .dpad { --ds: min(13.5vw, 62px); gap: 5px; }
+  .controls { padding: 0 3vw !important; gap: 8px; }
+  .act-row .act, .act-row .abl { width: min(17vw, 72px) !important; height: min(14vw, 56px) !important; }
+  .jump { width: min(34vw, 160px) !important; height: min(34vw, 160px) !important; min-width: 0 !important; min-height: 0 !important; }
+}
 </style>
 </head>
 
@@ -848,7 +870,7 @@ body.god .jump-label { color: #ffd700; }
       <div class="player-details">
         <div id="meName" class="player-name"></div>
         <div id="meElement" class="player-element"></div>
-        <div class="me-sub"><span id="meHp" class="me-hp"></span><span id="meHat" class="me-hat"></span></div>
+        <div class="me-sub"><span id="meHp" class="me-hp"></span><span id="meHat" class="me-hat"></span><span id="meLat" class="me-lat"></span></div>
       </div>
     </div>
 
@@ -895,17 +917,13 @@ body.god .jump-label { color: #ffd700; }
 
     <div class="joystick-area">
 
-      <div class="joystick-label">MOVEMENT</div>
+      <div class="joystick-label">КЫЙМЫЛ</div>
 
-      <div id="joystick" class="joystick">
-
-        <span class="joystick-direction left">◀</span>
-        <span class="joystick-direction right">▶</span>
-        <span class="joystick-direction center">▲</span>
-        <span class="joystick-direction down">▼</span>
-
-        <div id="joystickThumb" class="joystick-thumb"></div>
-
+      <!-- 🎮 Багыт баскычтары (джойстиктин ордуна). ▲ тепкич жок жерде секирүү. Бурчтары — кыйгач. -->
+      <div id="dpad" class="dpad" aria-label="Багыт баскычтары">
+        <div data-b="9" class="dg">◤</div><div data-b="8" class="dk up">▲</div><div data-b="10" class="dg">◥</div>
+        <div data-b="1" class="dk">◀</div><div class="dmid"></div><div data-b="2" class="dk">▶</div>
+        <div data-b="17" class="dg">◣</div><div data-b="16" class="dk">▼</div><div data-b="18" class="dg">◢</div>
       </div>
 
     </div>
@@ -1360,162 +1378,54 @@ body.god .jump-label { color: #ffd700; }
 
     $('jumpBtn').classList.remove('on');
 
-    if (joystickPointer !== null) {
-      joystickPointer = null;
-    }
-
-    resetJoystickVisual();
+    resetDpad();
 
     send();
 
   }
 
   // ==================================
-  // ANALOG JOYSTICK
+  // 🎮 БАГЫТ БАСКЫЧТАРЫ (D-PAD)
+  // Бир нече манжа колдоого алынат; манжаны жылдырганда астындагы баскыч алмашат.
+  // 1 солго · 2 оңго · 8 өйдө (тепкич / секирүү) · 16 ылдый; бурчтары — экөөнүн биригиши.
   // ==================================
 
-  const joystick = $('joystick');
-  const thumb = $('joystickThumb');
-
-  let joystickPointer = null;
-
-  let joyX = 0;
-  let joyDirection = 0;
-  let joyVertical = 0;
-
-  const DEAD_ZONE = 0.25;
-
-  const MAX_TRAVEL = 30;
-
-  function resetJoystickVisual() {
-
-    joyX = 0;
-    joyDirection = 0;
-
-    thumb.style.left = '50%';
-    thumb.style.top = '50%';
-
-    joystick.classList.remove('active');
-
-    setBit(1, false);
-    setBit(2, false);
-    setBit(8, false);
-    setBit(16, false);
-    joyVertical = 0;
-
+  const dpad = $('dpad');
+  const dPointers = new Map();
+  function dpadBitsAt(x, y) {
+    const el = document.elementFromPoint(x, y);
+    const b = el && el.closest ? el.closest('#dpad [data-b]') : null;
+    return b ? Number(b.dataset.b) : 0;
   }
-
-  function updateJoystick(e) {
-
-    if (joystickPointer !== e.pointerId) return;
-
-    const rect = joystick.getBoundingClientRect();
-
-    const centerX = rect.left + rect.width / 2;
-    const centerY = rect.top + rect.height / 2;
-
-    let dx = e.clientX - centerX;
-    let dy = e.clientY - centerY;
-
-    const radius = rect.width * 0.32;
-
-    // Thumb movement is limited to the joystick circle.
-
-    const distance = Math.sqrt(dx * dx + dy * dy);
-
-    if (distance > radius) {
-
-      const scale = radius / distance;
-
-      dx *= scale;
-      dy *= scale;
-
+  function applyDpad() {
+    let bits = 0;
+    for (const v of dPointers.values()) bits |= v;
+    for (const bit of [1, 2, 8, 16]) setBit(bit, !!(bits & bit));
+    for (const el of dpad.querySelectorAll('[data-b]')) {
+      const b = Number(el.dataset.b);
+      el.classList.toggle('on', (bits & b) === b);
     }
-
-    const visualX = dx / radius;
-    const visualY = dy / radius;
-
-    thumb.style.left = `${50 + visualX * 32}%`;
-    thumb.style.top = `${50 + visualY * 32}%`;
-
-    joyX = visualX;
-
-    // Horizontal direction with dead zone.
-
-    let direction = 0;
-
-    if (joyX < -DEAD_ZONE) {
-      direction = -1;
-    }
-
-    if (joyX > DEAD_ZONE) {
-      direction = 1;
-    }
-
-    // Тигинен багыт: тепкич үчүн өйдө/ылдый (кокустан басылбашы үчүн чоңураак өлү зона)
-    const vertical = visualY < -0.6 ? -1 : visualY > 0.6 ? 1 : 0;
-    if (vertical !== joyVertical) {
-      joyVertical = vertical;
-      setBit(8, vertical === -1);
-      setBit(16, vertical === 1);
-    }
-
-    if (direction !== joyDirection) {
-
-      joyDirection = direction;
-
-      setBit(1, direction === -1);
-      setBit(2, direction === 1);
-
-    }
-
   }
-
-  joystick.addEventListener('pointerdown', e => {
-
+  function resetDpad() { dPointers.clear(); applyDpad(); }
+  dpad.addEventListener('pointerdown', e => {
     if (!joined) return;
-
     e.preventDefault();
-
-    if (joystickPointer !== null) return;
-
-    joystickPointer = e.pointerId;
-
-    try {
-      joystick.setPointerCapture(e.pointerId);
-    } catch (_) {}
-
-    joystick.classList.add('active');
-
-    updateJoystick(e);
-
+    try { dpad.setPointerCapture(e.pointerId); } catch (_) {}
+    dPointers.set(e.pointerId, dpadBitsAt(e.clientX, e.clientY));
+    applyDpad();
+    if (navigator.vibrate) navigator.vibrate(10);
   });
-
-  joystick.addEventListener('pointermove', e => {
-
-    if (joystickPointer !== e.pointerId) return;
-
+  dpad.addEventListener('pointermove', e => {
+    if (!dPointers.has(e.pointerId)) return;
     e.preventDefault();
-
-    updateJoystick(e);
-
+    const b = dpadBitsAt(e.clientX, e.clientY);
+    if (b !== dPointers.get(e.pointerId)) { dPointers.set(e.pointerId, b); applyDpad(); }
   });
-
-  function endJoystick(e) {
-
-    if (joystickPointer !== e.pointerId) return;
-
-    joystickPointer = null;
-
-    resetJoystickVisual();
-
-  }
-
-  joystick.addEventListener('pointerup', endJoystick);
-
-  joystick.addEventListener('pointercancel', endJoystick);
-
-  joystick.addEventListener('lostpointercapture', endJoystick);
+  function endDpad(e) { if (dPointers.delete(e.pointerId)) applyDpad(); }
+  dpad.addEventListener('pointerup', endDpad);
+  dpad.addEventListener('pointercancel', endDpad);
+  dpad.addEventListener('lostpointercapture', endDpad);
+  dpad.addEventListener('contextmenu', e => e.preventDefault());
 
   // ==================================
   // JUMP BUTTON
@@ -1652,6 +1562,18 @@ body.god .jump-label { color: #ffd700; }
     const tool = { KeyT: 'tp-player', KeyC: 'tp-cp', KeyH: 'heal' }[e.code];
     if (tool) socket.emit('god', { cmd: tool });
   });
+
+  // 📶 Wi-Fi кечигүүсү: 3 секунд сайын өлчөнөт (жашыл < 60 мс, сары < 150 мс, кызыл — Wi-Fi жай)
+  setInterval(() => {
+    if (!joined || !socket.connected) return;
+    const t0 = performance.now();
+    socket.timeout(2500).emit('lat', err => {
+      const el = $('meLat'); if (!el) return;
+      if (err) { el.textContent = '📶 —'; el.style.color = '#ff6b81'; return; }
+      const ms = Math.round(performance.now() - t0);
+      el.textContent = `📶 ${ms} мс`; el.style.color = ms < 60 ? '#5fffb0' : ms < 150 ? '#ffd86b' : '#ff6b81';
+    });
+  }, 3000);
 
   // 🔮 Жашыруун маалымат — ушул оюнчунун телефонунда гана
   socket.on('secret', card => {

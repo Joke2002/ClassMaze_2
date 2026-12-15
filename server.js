@@ -78,7 +78,7 @@ const TEAM_NAMES = ['СИНИЕ', 'КРАСНЫЕ'];
 const TEAM_COLORS = ['#4da3ff', '#ff626c'];
 const PORT = Number(process.env.PORT) || 3000;
 const TEACHER_KEY = crypto.randomBytes(16).toString('hex');
-const SNAPSHOT_HZ = 30;
+const SNAPSHOT_HZ = 60;   // экран ушул эле ноутбукта — тез жаңыртуу кечигүүнү азайтат
 const RESPAWN_FREEZE_MS = 900;
 const MANUAL_RESPAWN_COOLDOWN_MS = 2500;
 const INPUT_TIMEOUT_MS = 700;
@@ -700,10 +700,10 @@ function godInteractions(now) {
       for (const q of mates) {
         if (q.god || q.status !== 'alive' || !bodyHits(q.body, rect)) continue;
         if (f.stomp && q.body.vy > 40 && q.body.y + C.PH - rect.y < 18) {
-          // Тебелөө: баш каарман жеңилип, 6 секунд адам болуп калат
+          // Тебелөө: баш каарман артка ыргытылып, 1 секунд зыянсыз болот (тыныгуу жок, формасы сакталат)
           q.body.vy = -430; q.body.onGround = false; if (q.stats) q.stats.stomps++;
-          godLib.setForm(g, 0, now); g.formLockUntil = now + godLib.LOCK_MS; g.dirty = true;
-          toPlayer(g, 'msg', `💥 ${q.name} сени тебелеп жеңди! ${godLib.LOCK_MS / 1000} секунд адам болуп турасың.`);
+          g.formStunUntil = now + godLib.STOMP_SAFE_MS; g.body.vx = (Math.sign(gc - (q.body.x + C.PW / 2)) || 1) * 320; g.body.vy = -260; g.dirty = true;
+          toPlayer(g, 'msg', `💥 ${q.name} сени тебеледи!`);
           notice(`⚔️ ${TEAM_NAMES[t]}: ${q.name} ${f.icon} ${f.name.toLowerCase()} кейпиндеги баш каарманды жеңди!`);
           io.to('screen').emit('fx', [{ team: t, kind: 'god-defeated', x: gc, y: gcy }]);
           break;
@@ -769,7 +769,7 @@ function tick(now) {
         if (r.msg) toPlayer(p, 'msg', r.msg);
         if (r.kind === 'heal' && r.healed) for (const q of teamPlayers(p.team)) q.dirty = true;
         if (r.kind === 'flare') for (const g of teamPlayers(p.team)) if (g.god && g.form && Math.hypot(g.body.x - b.x, g.body.y - b.y) < 4.5 * C.TILE) {
-          g.formStunUntil = now + godLib.STUN_MS; g.dirty = true; toPlayer(g, 'msg', `🔥 ${p.name} сени жалын менен токтотту! 3 секунд.`);
+          g.formStunUntil = now + godLib.STUN_MS; g.dirty = true; toPlayer(g, 'msg', `🔥 ${p.name} сени жалын менен бир азга токтотту!`);
         }
       } else if (r && r.msg) toPlayer(p, 'msg', r.msg);
       p.dirty = true;
@@ -1074,6 +1074,8 @@ io.on('connection', socket => {
     }
     p.dirty = true; markWorld();
   });
+  // 📶 Пульттун тармак кечигүүсүн өлчөө (жооп дароо кайтат)
+  socket.on('lat', ack => { if (typeof ack === 'function') ack(); });
   // 📍 Белгилер: 0 «Мен бул жерде!», 1 «Жардам бер!», 2 «Бул жакка кел!»
   socket.on('signal', type => {
     const p = players.get(sidBySocket.get(socket.id)); const now = Date.now();

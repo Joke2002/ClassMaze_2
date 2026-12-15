@@ -125,11 +125,12 @@ const settle = b => { for (let i = 0; i < 30; i++) step(world, b, NO); };
   assert.equal(god.hitRect(g), null, 'адам формасы зыянсыз');
   assert(god.setForm(g, 2, 0).ok); assert.equal(g.form, 2);
   const r = god.hitRect(g); assert(r && r.w === 22 && r.y + r.h === g.body.y + C.PH, 'скелеттин зыян аймагы бутунан');
-  g.formLockUntil = 5000; assert.equal(god.setForm(g, 3, 1000).ok, false, 'жеңилгенден кийин форма алууга болбойт'); assert(god.setForm(g, 0, 1000).ok, 'адам болууга болот');
+  assert.equal(god.LOCK_MS, 0, 'баш каарман тыныгуу албайт'); assert(god.STUN_MS <= 1500 && god.STOMP_SAFE_MS <= 1000, 'токтотуу кыска');
+  assert(god.setForm(g, 3, 1000).ok && god.setForm(g, 0, 1000).ok, 'форманы каалаган убакта алмаштырат');
   // сөөк ыргытуу → дубалга тийип жоголот же оюнчуга тиет
   god.setForm(g, 2, 6000); const shots = []; g.body.facing = 1;
   assert(god.useSkill(g, { now: 7000, shots, mates: [] }).ok); assert.equal(shots.length, 1);
-  assert.equal(god.useSkill(g, { now: 7100, shots, mates: [] }).ok, false, 'күтүү убактысы');
+  assert.equal(god.useSkill(g, { now: 7100, shots, mates: [] }).ok, false, 'кыска күтүү убактысы');
   const victim = mk(0, 12, 13); settle(victim.body);
   let hit = []; for (let i = 0; i < 90 && !hit.length; i++) hit = god.updateShots(shots, world, [g, victim], 7000 + i * 16);
   assert(hit.length && hit[0].player === victim, 'сөөк оюнчуга тийди');
