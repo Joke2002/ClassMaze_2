@@ -109,11 +109,11 @@
   function out(text, ok) { $('out').textContent = text; $('out').className = ok === undefined ? '' : ok ? 'ok' : 'bad'; }
   $('check').onclick = async () => {
     out('⏳ Текшерилип жатат… (бир нече секунд)');
-    try { const r = await fetch('/api/check-map', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload()) }); const d = await r.json(); out(d.output || d.error, d.ok); }
+    try { const r = await fetch('/api/check-map' + location.search, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload()) }); const d = await r.json(); out(d.output || d.error, d.ok); }
     catch (e) { out('Сервер менен байланыш жок: ' + e.message, false); }
   };
   $('save').onclick = async () => {
-    const r = await fetch('/api/save-map', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload()) }); const d = await r.json();
+    const r = await fetch('/api/save-map' + location.search, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload()) }); const d = await r.json();
     out(d.ok ? `💾 Сакталды: maps/${d.id}\nМугалимдин экранында карта тизмесинен тандаса болот.` : '✗ ' + d.error, !!d.ok);
   };
   blank(W, H);

@@ -107,7 +107,16 @@ const GENERIC_HINTS = {
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, { perMessageDeflate: false, pingInterval: 10000, pingTimeout: 8000, transports: ['websocket', 'polling'] });
+// Интернеттеги дарек: Render өзү RENDER_EXTERNAL_URL берет; башка хостингде PUBLIC_URL коюңуз.
+const PUBLIC_URL = String(process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || '').replace(/\/+$/, '');
+const TEACHER_PASSWORD = String(process.env.TEACHER_PASSWORD || '');
 function isLocalRequest(req) {
+  // Интернетте (прокси аркылуу) ар бир суроо "локалдык" көрүнөт — ошондуктан мугалим сырсөз менен гана кирет:
+  // https://сайт/?pass=СЫРСӨЗ
+  if (PUBLIC_URL || req.headers['x-forwarded-for']) {
+    const pass = String(req.query.pass || req.get('x-teacher-pass') || '');
+    return TEACHER_PASSWORD.length > 0 && pass === TEACHER_PASSWORD;
+  }
   const ip = req.socket.remoteAddress || '';
   return ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
 }
@@ -131,10 +140,12 @@ function getLanAddresses() {
 }
 function getLanAddress() { const l = getLanAddresses(); return l.length ? l[0].address : '127.0.0.1'; }
 function getPhoneUrl(req, ip) {
+  if (PUBLIC_URL) return `${PUBLIC_URL}/controller.html`;
   if (ip && getLanAddresses().some(a => a.address === ip)) return `http://${ip}:${PORT}/controller.html`;
   const host = req?.headers?.host || '', hostname = host.split(':')[0].replace(/^\[|\]$/g, '');
   const useLan = !host || ['localhost', '127.0.0.1', '0.0.0.0', '::1'].includes(hostname);
-  return `http://${useLan ? `${getLanAddress()}:${PORT}` : host}/controller.html`;
+  const proto = useLan ? 'http' : String(req.headers['x-forwarded-proto'] || 'http').split(',')[0];
+  return `${proto}://${useLan ? `${getLanAddress()}:${PORT}` : host}/controller.html`;
 }
 app.use(express.static(__dirname));
 app.use(express.static(path.join(__dirname, 'public')));
@@ -182,7 +193,7 @@ app.post('/api/save-map', (req, res) => {
   fs.writeFileSync(path.join(MAP_DIR, id), customMap.toModule(customMap.toTwoTeam(req.body)));
   res.json({ ok: true, id });
 });
-app.get('/join-info', (req, res) => res.json({ url: getPhoneUrl(req), all: getLanAddresses() }));
+app.get('/join-info', (req, res) => res.json({ url: getPhoneUrl(req), all: PUBLIC_URL ? [] : getLanAddresses() }));
 app.get('/qr.png', async (req, res) => {
   try { res.type('png').send(await QRCode.toBuffer(getPhoneUrl(req, String(req.query.ip || '')), { type: 'png', width: 320, margin: 2 })); }
   catch (err) { res.status(500).send('QR түзүүдө ката: ' + err.message); }

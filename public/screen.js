@@ -134,7 +134,7 @@
   });
 
   let teacherInfo = null;
-  fetch('/teacher-key').then(r => r.ok ? r.json() : null).then(d => { teacherKey = d && d.key; teacherInfo = d; updateUI(); }).catch(() => updateUI());
+  fetch('/teacher-key' + location.search).then(r => r.ok ? r.json() : null).then(d => { teacherKey = d && d.key; teacherInfo = d; updateUI(); }).catch(() => updateUI());
 
 
   async function loadMapOptions() {
